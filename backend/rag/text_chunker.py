@@ -22,9 +22,11 @@ class TextChunker:
         text = (
             f"{paper.title}\n\n"
             f"{paper.abstract or ''}"
-        )
+        ).strip()
         
         chunks = []
+        if not text:
+            return chunks
         
         start = 0
         chunk_index = 0
@@ -46,6 +48,12 @@ class TextChunker:
                     end = whitespace
             
             chunk_text = text[start:end].strip()
+
+            if not chunk_text:
+                start = end
+                while start < len(text) and text[start].isspace():
+                    start += 1
+                continue
             
             # Create the chunk entity
             

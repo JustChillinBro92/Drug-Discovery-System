@@ -10,9 +10,9 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import "../Compound Analysis/CompoundAnalysis.css";
-import "./Assistant.css";
 import { StoreContext } from "../../context/StoredContext";
+
+import "./Assistant.css";
 
 const Assistant = () => {
   const { backendUrl, ensureConversation, clearConversation } = useContext(StoreContext);
@@ -186,9 +186,7 @@ const Assistant = () => {
   };
 
   return (
-    <main
-      className={`compound-analysis assistant-analysis ${hasMessages ? "chat-active" : ""}`}
-    >
+    <main className={`assistant-analysis compound-analysis ${hasMessages ? "chat-active" : ""}`}>
       <header className="compound-card assistant-card">
         <div className="compound-header">
           <div>

@@ -36,7 +36,8 @@ class Generator:
         )
 
         return self.client.generate(
-            prompt
+            prompt,
+            max_output_tokens=1024  
         )
         
         

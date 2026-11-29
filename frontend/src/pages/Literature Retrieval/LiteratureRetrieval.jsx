@@ -1,3 +1,4 @@
+import { useContext, useEffect, useState } from "react";
 import {
   Brackets,
   CheckSquare,
@@ -15,22 +16,218 @@ import {
   SendHorizontal,
   BadgeCheck,
   Dot,
-  Paperclip,
-  Lightbulb,
   MessageSquare,
 } from "lucide-react";
 
+import { StoreContext } from "../../context/StoredContext";
+import AnswerContent from "./AnswerContent";
+
 import "./LiteratureRetrieval.css";
 
-const queryPresets = [
-  "Aspirin COX-1",
-  "Cancer Immunotherapy PD-L1",
-  "EGFR T790M Resistance",
-  "KRAS G12D Scaffolds",
-  "Ibuprofen vs Acetaminophen",
-];
-
 const LiteratureRetrieval = () => {
+  const {
+    backendUrl,
+    ensureConversation,
+    literatureState,
+    updateLiteratureState,
+  } = useContext(StoreContext);
+
+  const [topic, setTopic] = useState(literatureState.topic || "");
+  const [pageSize, setPageSize] = useState(literatureState.pageSize || 100);
+  const [topK, setTopK] = useState(literatureState.topK || 5);
+  const [chatQuery, setChatQuery] = useState(literatureState.chatQuery || "");
+  const [isFetching, setIsFetching] = useState(false);
+  const [isInquiring, setIsInquiring] = useState(false);
+  const [error, setError] = useState("");
+
+  const [papersAdded, setPapersAdded] = useState(
+    literatureState.papersAdded || 0,
+  );
+  const [chunksAdded, setChunksAdded] = useState(
+    literatureState.chunksAdded || 0,
+  );
+  const [globalActivePapers, setGlobalActivePapers] = useState(
+    literatureState.globalActivePapers || 0,
+  );
+  const [globalActiveChunks, setGlobalActiveChunks] = useState(
+    literatureState.globalActiveChunks || 0,
+  );
+  const [duplicates, setDuplicates] = useState(literatureState.duplicates || 0);
+  const [retrievedTopic, setRetrievedTopic] = useState(
+    literatureState.retrievedTopic || "",
+  );
+  const [messages, setMessages] = useState(literatureState.messages || []);
+  const [typingMessage, setTypingMessage] = useState(null);
+
+  const handleFetch = async (event) => {
+    event.preventDefault();
+
+    const trimmedTopic = topic.trim();
+    if (!trimmedTopic || isFetching) return;
+
+    setError("");
+    setIsFetching(true);
+
+    try {
+      const conversationId = await ensureConversation();
+      const response = await fetch(`${backendUrl}/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversation_id: conversationId,
+          mode: "literature_acquisition",
+          query: trimmedTopic,
+          page_size: Number(pageSize) || 100,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Unable to retrieve and index literature.");
+      }
+
+      const analysis = await response.json();
+      const result = analysis.result || {};
+
+      setRetrievedTopic(trimmedTopic);
+      setPapersAdded(result.papers_added || 0);
+      setChunksAdded(result.chunks_added || 0);
+      setGlobalActivePapers(result.global_active_papers || 0);
+      setGlobalActiveChunks(result.global_active_chunks || 0);
+      setDuplicates(result.duplicate_papers || 0);
+      setMessages((current) => [
+        ...current,
+        {
+          role: "assistant",
+          text: `Literature retrieval is complete for "${trimmedTopic}". Ask a question to synthesize the indexed evidence.`,
+        },
+      ]);
+      setTypingMessage(null);
+    } catch (fetchError) {
+      setError(
+        fetchError instanceof TypeError
+          ? "Cannot reach the backend!"
+          : fetchError.message,
+      );
+    } finally {
+      setIsFetching(false);
+    }
+  };
+
+  const handleInquire = async () => {
+    const trimmedQuery = chatQuery.trim();
+    if (!trimmedQuery || isInquiring) return;
+
+    setError("");
+    setIsInquiring(true);
+    setTypingMessage(null);
+    setChatQuery("");
+    setMessages((current) => [
+      ...current,
+      { role: "user", text: trimmedQuery },
+    ]);
+
+    try {
+      const conversationId = await ensureConversation();
+      const response = await fetch(`${backendUrl}/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversation_id: conversationId,
+          mode: "literature_conversation",
+          query: trimmedQuery,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Unable to answer the literature question.");
+      }
+
+      const result = await response.json();
+      const conversationResult = result.result || {};
+      const assistantMessage = {
+        role: "assistant",
+        text: conversationResult.answer || "No response was returned!",
+        sources: Array.isArray(conversationResult.sources)
+          ? conversationResult.sources
+          : [],
+      };
+      setTypingMessage(assistantMessage);
+      setMessages((current) => [
+        ...current,
+        assistantMessage,
+      ]); 
+    } catch (chatError) {
+      setError(
+        chatError instanceof TypeError
+          ? "Cannot reach the backend!"
+          : chatError.message,
+      );
+    } finally {
+      setIsInquiring(false);
+    }
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchCollectionStats = async () => {
+      try {
+        const response = await fetch(`${backendUrl}/literature/stats`);
+        if (!response.ok) {
+          throw new Error("Unable to load active paper count!");
+        }
+
+        const stats = await response.json();
+        if (isMounted) {
+          setGlobalActivePapers(stats.global_active_papers);
+          setGlobalActiveChunks(stats.global_active_chunks);
+        }
+      } catch (statsError) {
+        if (isMounted) {
+          setError(
+            statsError instanceof TypeError
+              ? "Unable to reach backend!"
+              : statsError.message,
+          );
+        }
+      }
+    };
+
+    fetchCollectionStats();
+    return () => {
+      isMounted = false;
+    };
+  }, [backendUrl]); 
+
+  useEffect(() => {
+    updateLiteratureState({
+      topic,
+      pageSize,
+      topK,
+      chatQuery,
+      papersAdded,
+      chunksAdded,
+      globalActivePapers,
+      globalActiveChunks,
+      duplicates,
+      retrievedTopic,
+      messages,
+    });
+  }, [
+    topic,
+    pageSize,
+    topK,
+    chatQuery,
+    papersAdded,
+    chunksAdded,
+    globalActivePapers,
+    globalActiveChunks,
+    duplicates,
+    retrievedTopic,
+    messages,
+    updateLiteratureState,
+  ]);
+
   return (
     <main className="compound-analysis literature-analysis">
       <header className="compound-card literature-card">
@@ -54,11 +251,20 @@ const LiteratureRetrieval = () => {
           </div>
         </div>
 
-        <form className="analysis-form literature-form">
+        <form className="analysis-form literature-form" onSubmit={handleFetch}>
           <div className="compound-input literature-input">
             <Search size={18} />
-            <input type="text" placeholder="Aspirin platelet aggregation and COX-1 inhibition" />
-            <button type="button" className="clear-input">
+            <input
+              type="text"
+              value={topic}
+              onChange={(event) => setTopic(event.target.value)}
+              placeholder="Aspirin platelet aggregation and COX-1 inhibition"
+            />
+            <button
+              type="button"
+              className="clear-input"
+              onClick={() => setTopic("")}
+            >
               <X size={17} />
             </button>
           </div>
@@ -72,24 +278,30 @@ const LiteratureRetrieval = () => {
                 type="number"
                 min="1"
                 placeholder="100"
+                value={pageSize}
+                onChange={(event) => setPageSize(event.target.value)}
               />
             </div>
           </div>
 
-          <button type="submit" className="run-analysis fetch-button">
+          <button
+            type="submit"
+            className="run-analysis fetch-button"
+            disabled={isFetching || !topic.trim()}
+          >
             <ArrowDownCircle size={17} />
-            <span>Fetch Papers</span>
+            <span>{isFetching ? "Fetching..." : "Fetch Papers"}</span>
           </button>
         </form>
 
-        <div className="quick-samples literature-presets">
+        {/* <div className="quick-samples literature-presets">
           <span className="quick-samples-label">Query Presets:</span>
           {queryPresets.map((preset) => (
             <button key={preset} type="button" className="sample">
               {preset}
             </button>
           ))}
-        </div>
+        </div> */}
 
         <div className="analyzed-compounds literature-pipeline">
           <div className="literature-pipeline-row">
@@ -97,16 +309,16 @@ const LiteratureRetrieval = () => {
               <Circle size={8} fill="currentColor" /> PIPELINE:
             </span>
             <span className="pipeline-metric">
-              <BookOpenText size={14} /> 24 Papers Retrieved
+              <BookOpenText size={14} /> {globalActivePapers} Active Papers
             </span>
             <span className="pipeline-metric">
-              <CheckSquare size={14} /> 18 Newly Indexed
+              <CheckSquare size={14} /> {papersAdded} Newly Added
             </span>
             <span className="pipeline-metric">
-              <Filter size={14} /> 6 Duplicates Filtered
+              <Filter size={14} /> {duplicates} Duplicates Filtered
             </span>
             <span className="pipeline-metric pipeline-chunks">
-              <Brackets size={14} /> 412 Chunks Added
+              <Brackets size={14} /> {globalActiveChunks} Active Chunks
             </span>
           </div>
         </div>
@@ -120,7 +332,12 @@ const LiteratureRetrieval = () => {
           <span className="vector-separator">•</span>
           <label className="vector-item k-value">
             Top k papers :
-            <input type="number" min="1" placeholder="5" />
+            <input
+              type="number"
+              min="1"
+              value={topK}
+              onChange={(event) => setTopK(event.target.value)}
+            />
           </label>
         </div>
       </header>
@@ -129,13 +346,13 @@ const LiteratureRetrieval = () => {
         <div className="aggregation-header">
           <div className="topic">
             <ScrollText className="assistant-brain-icon" size={30} />
-            <h2>
-              Aspirin platelet aggregation and COX-1 inhibition
-            </h2>
+            <h2>{retrievedTopic || "No Literature Retrieved"}</h2>
           </div>
           <div className="grounded">
             <BadgeCheck size={17} style={{ color: "#047857" }} />
-            <span>GROUNDED & INDEXED</span>
+            <span>
+              {retrievedTopic ? "GROUNDED & INDEXED" : "AWAITING RETRIEVAL"}
+            </span>
           </div>
         </div>
       </section>
@@ -149,47 +366,81 @@ const LiteratureRetrieval = () => {
                 <h3>Literature Assistant</h3>
               </div>
               <p className="assistant-subtitle">
-                Live cross-examination &amp; semantic inference over 24 grounded
-                studies (412 chunks)
+                {(globalActivePapers > 0 && globalActiveChunks > 0) 
+                  ? `Live cross-examination over ${globalActivePapers} indexed studies (${globalActiveChunks} chunks)`
+                  : "Fetch literature to begin evidence-grounded inquiry"}
               </p>
             </div>
           </div>
           <div className="chatbox-header-right">
             <span>
               <Dot size={20} />
-              24 Grounded Papers Active
+              {globalActivePapers} Grounded Papers
             </span>
           </div>
         </div>
 
         <div className="chatbox-body">
-          <div className="assistant-sparkle-icon">
-            <Sparkles size={15} className="sparkle  " />
-          </div>
-          <div className="chatbox-output">
-            <p>
-              I have synthesized the <strong>24 indexed publications</strong>{" "}
-              regarding
-              <strong>
-                {" "}
-                Aspirin platelet aggregation &amp; COX-1 inhibition.{" "}
-              </strong>
-              Across 412 retrieved semantic vector chunks, consensus confirms
-              irreversible acetylation of{" "}
-              <strong className="highlighted-term">Ser529</strong> in the
-              platelet COX-1 catalytic pocket, resulting in ~100% suppression of
-              platelet thromboxane A2 (TXA2) within 60 minutes.
-            </p>
-            <div className="chatbox-output-footer">
-              <Paperclip size={14} />
-              <strong>PRIMARY CITATIONS:</strong>
-              <span>PMID: 25164478</span>
-              <Dot size={16} />
-              <span>PMC4389211</span>
-              <Dot size={16} />
-              <span>NEJM: 379(12)</span>
+          {messages.length === 0 ? (
+            <>
+              <div className="assistant-sparkle-icon">
+                <Sparkles size={15} className="sparkle" />
+              </div>
+              <div className="chatbox-output">
+                <p>
+                  {retrievedTopic
+                    ? `Literature retrieval is complete for "${retrievedTopic}". Ask a question to synthesize the indexed evidence.`
+                    : "Enter a topic and fetch literature before asking questions."}
+                </p>
+              </div>
+            </>
+          ) : (
+            <div className="literature-message-list">
+              {messages.map((message, index) => (
+                <div
+                  className={`literature-message ${message.role}`}
+                  key={`${message.role}-${index}`}
+                >
+                  {message.role === "assistant" && (
+                    <div className="assistant-sparkle-icon">
+                      <Sparkles size={15} className="sparkle" />
+                    </div>
+                  )}
+                  {message.role === "assistant" ? (
+                    <AnswerContent
+                      text={message.text}
+                      sources={message.sources}
+                      messageId={index}
+                      animate={message === typingMessage}
+                    />
+                  ) : (
+                    <div className="chatbox-output">
+                      <span className="literature-message-label">YOU</span>
+                      <p>{message.text}</p>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {isInquiring && (
+                <div
+                  className="literature-message assistant"
+                  key="typing-indicator"
+                >
+                  <div className="assistant-sparkle-icon">
+                    <Sparkles size={15} className="sparkle" />
+                  </div>
+                  <div className="chatbox-output">
+                    <span className="literature-message-label">
+                      RESEARCH ASSISTANT
+                    </span>
+                    <p className="literature-typing-indicator">
+                      Analyzing your request...
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
+          )}
         </div>
 
         {/* <div className="chatbox-footer">
@@ -204,18 +455,30 @@ const LiteratureRetrieval = () => {
           <MessageSquare size={19} />
           <input
             type="text"
-            placeholder="Ask a question about the retrieved literature, synthesize findings, or compare mechanisms..."
+            value={chatQuery}
+            onChange={(event) => setChatQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                handleInquire();
+              }
+            }}
+            placeholder="Ask a question about the retrieved literature"
             aria-label="Ask a question about the retrieved literature"
+            disabled={isInquiring}
           />
-          <button type="button">
-            INQUIRE
+          <button
+            type="button"
+            onClick={handleInquire}
+            disabled={!chatQuery.trim() || isInquiring}
+          >
+            {isInquiring ? "INQUIRING" : "INQUIRE"}
             <SendHorizontal size={15} />
           </button>
         </div>
+        {error && <div className="literature-chat-error">{error}</div>}
       </section>
     </main>
   );
-  ``;
 };
-``;
 export default LiteratureRetrieval;

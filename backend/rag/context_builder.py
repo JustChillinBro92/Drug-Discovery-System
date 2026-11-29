@@ -12,13 +12,10 @@ class ContextBuilder:
         sources = []
         referenced_papers = []
 
-        seen_sources = set()
         source_map = {}
+        source_indexes = {}
         
-        for index, result in enumerate(
-            results,
-            start = 1
-        ):
+        for result in results:
             
             chunk = result.chunk
             similarity_score = result.similarity_score
@@ -30,22 +27,12 @@ class ContextBuilder:
                 or "Unknown"
             )
              
-            context_parts.append(
-                f"""
-                    Source {index}                   
-                    PMID: {chunk.pmid or "Unknown"}
-                    PMCID: {chunk.pmcid or "Unknown"}
-                    DOI: {chunk.doi or "Unknown"}              
-                    Text: {chunk.text or "Unknown"}
-                """
-            )
-            
-            
             # Avoid duplicate paper citations
             
-            if paper_id not in seen_sources:
+            if paper_id not in source_map:
                 source = SourceReference(
                     title=chunk.title or "Unknown",
+                    snippet=chunk.text,
                     chunk_ids=[chunk.chunk_id],
                     pmid=chunk.pmid,
                     pmcid=chunk.pmcid,
@@ -58,6 +45,7 @@ class ContextBuilder:
                 
                 sources.append(source)
                 source_map[paper_id] = source
+                source_indexes[paper_id] = len(sources)
                 
                 referenced_papers.append(
                     ReferencedPaper(
@@ -73,9 +61,18 @@ class ContextBuilder:
                     )                    
                 )
                 
-                seen_sources.add(paper_id)
             else:
                 source_map[paper_id].chunk_ids.append(chunk.chunk_id)
+
+            context_parts.append(
+                f"""
+                    Source {source_indexes[paper_id]}                   
+                    PMID: {chunk.pmid or "Unknown"}
+                    PMCID: {chunk.pmcid or "Unknown"}
+                    DOI: {chunk.doi or "Unknown"}              
+                    Text: {chunk.text or "Unknown"}
+                """
+            )
             
         return (
             "\n\n".join(context_parts), 

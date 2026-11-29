@@ -1,17 +1,33 @@
-import { createContext, useCallback, useState } from "react";
+import { createContext, useCallback, useEffect, useState } from "react";
 
 export const StoreContext = createContext(null);
 
 const StoreContextProvider = (props) => {
-  // const url = "http://localhost:8000";
-  const url = "https://www.ebi.ac.uk/chembl/api/data/"
+  const url = "https://www.ebi.ac.uk/chembl/api/data/";
   const backendUrl = "http://127.0.0.1:8000";
+
   const conversationStorageKey = "drug-discovery-conversation-id";
+  const literatureStorageKey = "drug-discovery-literature-state";
 
   const [token, setToken] = useState("");
-  const [conversationId, setConversationId] = useState(
-    () => sessionStorage.getItem(conversationStorageKey)
+
+  const [conversationId, setConversationId] = useState(() =>
+    sessionStorage.getItem(conversationStorageKey),
   );
+  const [literatureState, setLiteratureState] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(literatureStorageKey)) || {};
+    } catch {
+      return {};
+    }
+  });
+  const updateLiteratureState = useCallback((updater) => {
+    setLiteratureState((current) =>
+      typeof updater === "function"
+        ? updater(current)
+        : { ...current, ...updater },
+    );
+  }, []);
 
   const ensureConversation = useCallback(async () => {
     const storedId = sessionStorage.getItem(conversationStorageKey);
@@ -33,7 +49,6 @@ const StoreContextProvider = (props) => {
     setConversationId(session.conversation_id);
     return session.conversation_id;
   }, []);
-
   const clearConversation = useCallback(async () => {
     if (conversationId) {
       await fetch(`${backendUrl}/c/${conversationId}/clear`, {
@@ -45,6 +60,13 @@ const StoreContextProvider = (props) => {
     setConversationId(null);
   }, [conversationId]);
 
+  useEffect(() => {
+    sessionStorage.setItem(
+      literatureStorageKey,
+      JSON.stringify(literatureState),
+    );
+  }, [literatureState]);
+
   const contextValues = {
     url,
     backendUrl,
@@ -54,6 +76,8 @@ const StoreContextProvider = (props) => {
     setConversationId,
     ensureConversation,
     clearConversation,
+    literatureState,
+    updateLiteratureState,
   };
 
   return (

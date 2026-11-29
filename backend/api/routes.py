@@ -19,6 +19,7 @@ from pipeline.run_free_conversation import (
 )
 
 from services.sources.chembl_service import chembl_service
+from rag.vector_store import vector_store
 
 router = APIRouter()
 
@@ -29,6 +30,11 @@ def health_check():
         status="healthy",
         service="Drug Discovery RAG"
     )
+
+
+@router.get("/literature/stats")
+def literature_stats():
+    return vector_store.get_collection_stats()
 
 
 @router.post("/sessions")

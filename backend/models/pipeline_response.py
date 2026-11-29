@@ -7,6 +7,7 @@ from models.paper_entity import PaperEntity
 
 class SourceReference(BaseModel):
     title: Optional[str] = None
+    snippet: Optional[str] = None
     chunk_ids: list[str] = []
     pmid: Optional[str] = None
     pmcid: Optional[str] = None
@@ -25,6 +26,8 @@ class PipelineResponse(BaseModel):
     papers_added: Optional[int] = None
     chunks_added: Optional[int] = None
     duplicate_papers: Optional[int] = None
+    global_active_papers: Optional[int] = None
+    global_active_chunks: Optional[int] = None
     sources: list[SourceReference] = []
     papers: list[PaperEntity] = Field(
         default_factory=list

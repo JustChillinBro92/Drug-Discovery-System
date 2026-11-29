@@ -1,6 +1,5 @@
-.assistant-analysis {
-  height: 100%;
-  min-height: 0;
+.assistant-analysis.compound-analysis {
+  min-height: 100%;
   padding: 14px;
   gap: 20px;
 }
@@ -138,7 +137,7 @@
 
 .assistant-message {
   display: flex;
-  max-width: 82%;
+  max-width: 90%;
   gap: 11px;
   animation: assistant-message-in 0.2s ease-out;
 }

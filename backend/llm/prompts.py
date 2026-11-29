@@ -17,6 +17,8 @@ Sources:
 Output: 
 - Provide a concise, brief and scientifically accurate answer. 
 - Include the most relevant evidence from the retrieved context. 
+- Use short paragraphs, and use Markdown bold for brief section labels when useful.
+- Separate paragraphs with a blank line; do not return one dense block of text.
 - Do not include any form of IDs or other system identifiers in the response.
 """
 

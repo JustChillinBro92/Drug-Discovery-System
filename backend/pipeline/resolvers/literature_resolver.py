@@ -36,17 +36,24 @@ class LiteratureResolver:
                 continue
 
             chunks = self.dependencies.text_chunker.chunk_paper(paper)
+            if not chunks:
+                continue
+
             embeddings = self.dependencies.embedding_service.embed_chunks(chunks)
             self.dependencies.vector_store.add_documents(chunks, embeddings)
             added_papers += 1
             total_chunks += len(chunks)
+
+        collection_stats = self.dependencies.vector_store.get_collection_stats()
 
         return PipelineResponse(
             mode=request.mode,
             message="Literature indexed successfully!",
             papers_added=added_papers,
             chunks_added=total_chunks,
-            duplicate_papers=duplicate_papers
+            duplicate_papers=duplicate_papers,
+            global_active_papers=collection_stats["global_active_papers"],
+            global_active_chunks=collection_stats["global_active_chunks"]
         )
 
 
@@ -99,7 +106,9 @@ class LiteratureResolver:
             self.dependencies.vector_store.clear_collection()
             return PipelineResponse(
                 mode=request.mode,
-                message="Indexed papers deleted successfully!"
+                message="Indexed papers deleted successfully!",
+                global_active_papers=0,
+                global_active_chunks=0
             )
 
         return PipelineResponse(

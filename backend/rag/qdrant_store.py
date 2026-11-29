@@ -233,6 +233,39 @@ class QdrantStore:
                 
             
         return results
+
+    def get_collection_stats(self) -> dict[str, int]:
+        paper_ids = set()
+        chunk_count = 0
+        offset = None
+
+        while True:
+            points, offset = self.client.scroll(
+                collection_name=self.collection_name,
+                offset=offset,
+                limit=1000,
+                with_payload=["pmid", "pmcid", "doi"],
+                with_vectors=False
+            )
+
+            chunk_count += len(points)
+            for point in points:
+                payload = point.payload or {}
+                paper_id = (
+                    payload.get("pmid")
+                    or payload.get("pmcid")
+                    or payload.get("doi")
+                )
+                if paper_id:
+                    paper_ids.add(paper_id)
+
+            if offset is None:
+                break
+
+        return {
+            "global_active_papers": len(paper_ids),
+            "global_active_chunks": chunk_count
+        }
         
     
     """
@@ -277,8 +310,7 @@ class QdrantStore:
 
 
         return len(points) > 0
-   
-   
+
     """
     Deletes Qdrant collections data
     """
