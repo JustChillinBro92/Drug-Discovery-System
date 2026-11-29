@@ -59,10 +59,21 @@
 }
 
 .sessionbar .title-container .title h3 {
-  font-size: 15px;
-  font-weight: 500;
-  padding-top: 0.3rem;
+  font-size: 14px;
+  font-weight: 450;
+  padding-top: 0.4rem;
   color: rgba(71, 71, 71, 0.603);
+}
+
+.sessionbar .current-session-id {
+  overflow-wrap: anywhere;
+}
+
+.sessionbar .current-session-id code {
+  color: inherit;
+  font: inherit;
+  font-weight: 450;
+  font-size: 13px;
 }
 
 .sessionbar .title-container .panel-close {

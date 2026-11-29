@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 
 from api.request_models import (
     AnalysisRequest,
     ConversationRequest
 )
+from api.auth import require_authenticated_user
 from api.response_models import (
     HealthCheckResponse,
     AnalysisResponse,
@@ -33,23 +34,31 @@ def health_check():
 
 
 @router.get("/literature/stats")
-def literature_stats():
+def literature_stats(_user: dict = Depends(require_authenticated_user)):
     return vector_store.get_collection_stats()
 
 
 @router.post("/sessions")
-def create_conversation():
-    conversation_id, _ = create_session()
+def create_conversation(user: dict = Depends(require_authenticated_user)):
+    conversation_id, _ = create_session(user_id=user["id"])
     return {"conversation_id": conversation_id}
 
 
 @router.post("/c/{conversation_id}/clear")
-def clear_conversation(conversation_id: str):
+def clear_conversation(
+    conversation_id: str,
+    user: dict = Depends(require_authenticated_user),
+):
     try:
-        clear_session(conversation_id)
+        clear_session(conversation_id, user_id=user["id"])
     except ValueError as error:
         raise HTTPException(
             status_code=404,
+            detail=str(error)
+        ) from error
+    except PermissionError as error:
+        raise HTTPException(
+            status_code=403,
             detail=str(error)
         ) from error
 
@@ -60,7 +69,10 @@ def clear_conversation(conversation_id: str):
     
     
 @router.post("/analyze", response_model=AnalysisResponse)
-def analyze(request: AnalysisRequest):
+def analyze(
+    request: AnalysisRequest,
+    user: dict = Depends(require_authenticated_user),
+):
     arguments = {}
     
     if request.mode == "literature_acquisition":
@@ -69,9 +81,16 @@ def analyze(request: AnalysisRequest):
         arguments["target_compounds"] = request.target_compounds
     
     if request.conversation_id is not None:
-        conversation_id, session = get_or_create_session(
-            str(request.conversation_id)
-        )
+        try:
+            conversation_id, session = get_or_create_session(
+                str(request.conversation_id),
+                user_id=user["id"],
+            )
+        except PermissionError as error:
+            raise HTTPException(
+                status_code=403,
+                detail=str(error)
+            ) from error
     else:
         raise HTTPException(
             status_code=400,
@@ -114,9 +133,17 @@ def get_compound_image(chembl_id: str):
 @router.post("/c/{conversation_id}", response_model=ConversationResponse)
 def free_conversation(
     conversation_id: str,
-    request: ConversationRequest
+    request: ConversationRequest,
+    user: dict = Depends(require_authenticated_user),
 ):
-    return run_user_input(
-        conversation_id=conversation_id,
-        query=request.query
-    )
+    try:
+        return run_user_input(
+            conversation_id=conversation_id,
+            query=request.query,
+            user_id=user["id"],
+        )
+    except PermissionError as error:
+        raise HTTPException(
+            status_code=403,
+            detail=str(error)
+        ) from error

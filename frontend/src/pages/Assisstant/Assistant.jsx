@@ -1,57 +1,48 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
   Bot,
   CircleAlert,
   CircleFadingPlus,
   Plus,
-  RotateCw,
   Send,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 
-import { StoreContext } from "../../context/StoredContext";
+import { StoreContext } from "../../context/storeContext";
+import { useAuth } from "../../context/auth";
+import { authenticatedFetch } from "../../lib/api";
 
 import "./Assistant.css";
 
 const Assistant = () => {
-  const { backendUrl, ensureConversation, clearConversation } = useContext(StoreContext);
+  const {
+    backendUrl,
+    ensureConversation,
+    startNewConversation,
+    clearConversationHistory,
+  } = useContext(StoreContext);
+  const { user } = useAuth();
+  const assistantActiveKey = `drug-discovery-assistant-active:${user.id}`;
+  const assistantMessagesKey = `drug-discovery-assistant-messages:${user.id}`;
   const [assistantActive, setAssistantActive] = useState(
-    () => sessionStorage.getItem("drug-discovery-assistant-active") === "true",
+    () => sessionStorage.getItem(assistantActiveKey) === "true",
   );
   const [messages, setMessages] = useState(() => {
-    if (
-      sessionStorage.getItem("drug-discovery-assistant-active") !== "true"
-    ) {
+    if (sessionStorage.getItem(assistantActiveKey) !== "true") {
       return [];
     }
 
     try {
-      return JSON.parse(
-        sessionStorage.getItem("drug-discovery-assistant-messages"),
-      ) || [];
+      return JSON.parse(sessionStorage.getItem(assistantMessagesKey)) || [];
     } catch {
       return [];
-    }
-  });
-  const [hasStoredSession, setHasStoredSession] = useState(() => {
-    const conversationId = sessionStorage.getItem(
-      "drug-discovery-conversation-id",
-    );
-    const storedMessages = sessionStorage.getItem(
-      "drug-discovery-assistant-messages",
-    );
-
-    if (!conversationId || !storedMessages) return false;
-
-    try {
-      return JSON.parse(storedMessages).length > 0;
-    } catch {
-      return false;
     }
   });
   const [query, setQuery] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
+  const [isStartingSession, setIsStartingSession] = useState(false);
   const [error, setError] = useState("");
   const messagesRef = useRef(null);
 
@@ -60,18 +51,18 @@ const Assistant = () => {
   useEffect(() => {
     if (messages.length > 0) {
       sessionStorage.setItem(
-        "drug-discovery-assistant-messages",
+        assistantMessagesKey,
         JSON.stringify(messages),
       );
     }
-  }, [messages]);
+  }, [assistantMessagesKey, messages]);
 
   useEffect(() => {
     sessionStorage.setItem(
-      "drug-discovery-assistant-active",
+      assistantActiveKey,
       String(assistantActive),
     );
-  }, [assistantActive]);
+  }, [assistantActive, assistantActiveKey]);
 
   useEffect(() => {
     if (messagesRef.current) {
@@ -81,7 +72,7 @@ const Assistant = () => {
 
   const handleSend = async () => {
     const trimmedQuery = query.trim();
-    if (!trimmedQuery || isSending) return;
+    if (!trimmedQuery || isSending || isClearing || isStartingSession) return;
 
     setError("");
     setIsSending(true);
@@ -108,11 +99,14 @@ const Assistant = () => {
     ]);
 
     try {
-      const response = await fetch(`${backendUrl}/c/${activeConversationId}`, {
+      const response = await authenticatedFetch(
+        `${backendUrl}/c/${activeConversationId}`,
+        {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: trimmedQuery }),
-      });
+        },
+      );
 
       if (!response.ok) {
         throw new Error("The assistant could not process that request.");
@@ -144,45 +138,50 @@ const Assistant = () => {
     }
   };
 
-  const handleResumeSession = () => {
-    try {
-      const storedMessages = JSON.parse(
-        sessionStorage.getItem("drug-discovery-assistant-messages"),
-      );
+  const handleClearChat = async () => {
+    if (isSending || isClearing || isStartingSession) return;
 
-      if (Array.isArray(storedMessages) && storedMessages.length > 0) {
-        setMessages(storedMessages);
-        setAssistantActive(true);
-        setHasStoredSession(false);
-      }
-    } catch {
-      setError("Unable to restore the previous session.");
+    setError("");
+    setIsClearing(true);
+    try {
+      await clearConversationHistory();
+      setMessages([]);
+      setQuery("");
+      setAssistantActive(false);
+      sessionStorage.removeItem(assistantActiveKey);
+      sessionStorage.removeItem(assistantMessagesKey);
+    } catch (clearError) {
+      setError(
+        clearError instanceof TypeError
+          ? "Cannot reach the backend!"
+          : clearError.message,
+      );
+    } finally {
+      setIsClearing(false);
     }
   };
 
-  const handleClearSession = async () => {
-    setError("");
-    setMessages([]);
-    setQuery("");
-    setAssistantActive(false);
-    setHasStoredSession(false);
-    sessionStorage.removeItem("drug-discovery-assistant-active");
-    sessionStorage.removeItem("drug-discovery-assistant-messages");
+  const handleNewSession = async () => {
+    if (isSending || isClearing || isStartingSession) return;
 
+    setError("");
+    setIsStartingSession(true);
     try {
-      await clearConversation();
+      await startNewConversation();
+      setMessages([]);
+      setQuery("");
+      setAssistantActive(false);
+      sessionStorage.removeItem(assistantActiveKey);
+      sessionStorage.removeItem(assistantMessagesKey);
     } catch (sessionError) {
       setError(
         sessionError instanceof TypeError
           ? "Cannot reach the backend!"
           : sessionError.message,
       );
+    } finally {
+      setIsStartingSession(false);
     }
-  };
-
-  const handleBackToDefault = () => {
-    setHasStoredSession(messages.length > 0);
-    setAssistantActive(false);
   };
 
   return (
@@ -201,26 +200,30 @@ const Assistant = () => {
             </p>
           </div>
 
-          <div className="new-session">
-            <button type="button" onClick={handleClearSession}>
+          <div className="assistant-session-actions">
+            <button
+              type="button"
+              className="assistant-new-session"
+              onClick={handleNewSession}
+              disabled={isSending || isClearing || isStartingSession}
+            >
               <CircleFadingPlus size={17} />
-              Clear Session
+              {isStartingSession ? "Starting..." : "New Session"}
+            </button>
+            <button
+              type="button"
+              className="assistant-clear-chat"
+              onClick={handleClearChat}
+              disabled={isSending || isClearing || isStartingSession}
+            >
+              <Trash2 size={15} />
+              {isClearing ? "Clearing..." : "Clear Chat"}
             </button>
           </div>
         </div>
       </header>
 
       <section className="assistant-workspace compound-card">
-        {hasMessages && (
-          <button
-            type="button"
-            className="assistant-back"
-            onClick={handleBackToDefault}
-            aria-label="Back to assistant welcome"
-          >
-            <ArrowLeft size={18} />
-          </button>
-        )}
         {!hasMessages ? (
           <div className="assistant-empty-state">
             <div className="assistant-mark">
@@ -232,16 +235,6 @@ const Assistant = () => {
               Ask about compounds, biomedical literature, targets, potential
               side effects or treatable diseases.
             </p>
-            {hasStoredSession && (
-              <button
-                type="button"
-                className="resume-session"
-                onClick={handleResumeSession}
-              >
-                <RotateCw size={16} />
-                Resume last session
-              </button>
-            )}
           </div>
         ) : (
           <div className="assistant-messages" ref={messagesRef}>
@@ -302,14 +295,16 @@ const Assistant = () => {
               onKeyDown={handleKeyDown}
               placeholder="Ask a research question..."
               rows={1}
-              disabled={isSending}
+              disabled={isSending || isClearing || isStartingSession}
               aria-label="Research question"
             />
             <button
               type="button"
               className="send-button"
               onClick={handleSend}
-              disabled={!query.trim() || isSending}
+              disabled={
+                !query.trim() || isSending || isClearing || isStartingSession
+              }
               aria-label="Send message"
             >
               <Send size={17} />

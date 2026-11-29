@@ -31,7 +31,7 @@ const Sidebar = () => {
         <div className="title">
           <h2>Drug <FlaskConical className="flask" /></h2>
           <h2>Discovery AI</h2>
-          <h3>AI RAG Research Station</h3>
+          <h3>AI Research Station</h3>
         </div>
         <div className="panel-close">
           <PanelLeftClose size={24} onClick={panelAction} />

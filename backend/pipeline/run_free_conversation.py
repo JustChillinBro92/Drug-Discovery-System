@@ -24,45 +24,53 @@ def create_session_id() -> str:
     
 def get_or_create_session(
     conversation_id: str | None = None,
-    create_new: bool = False
+    create_new: bool = False,
+    user_id: str | None = None,
 ):
     if create_new or conversation_id is None:
         conversation_id = create_session_id()
-        return conversation_id, _get_session(conversation_id)
-    return conversation_id, _get_session(conversation_id)
+        return conversation_id, _get_session(conversation_id, user_id)
+    return conversation_id, _get_session(conversation_id, user_id)
 
 
-def _get_session(conversation_id: str):
+def _get_session(conversation_id: str, user_id: str | None = None):
     session = conversation_sessions.get(conversation_id)
-    if session is None:
-        session = {
-            "state": ConversationState(
-                conversation_id=conversation_id
-            ),
-            "resolver": FreeConversationResolver(
-                tool_router=ToolRouter(
-                    client=OpenAIClient(
-                        api_key=settings.OPENAI_WRAPPER_API_KEY
-                    ),
-                    generator=None
+    if session is not None:
+        if session["user_id"] != user_id:
+            raise PermissionError("This conversation belongs to another user.")
+        return session
+
+    session = {
+        "user_id": user_id,
+        "state": ConversationState(
+            conversation_id=conversation_id
+        ),
+        "resolver": FreeConversationResolver(
+            tool_router=ToolRouter(
+                client=OpenAIClient(
+                    api_key=settings.OPENAI_WRAPPER_API_KEY
                 ),
-                resolvers=orchestrator.resolvers
-            )
-        }
-        conversation_sessions[conversation_id] = session
+                generator=None
+            ),
+            resolvers=orchestrator.resolvers
+        )
+    }
+    conversation_sessions[conversation_id] = session
     return session
 
 
-def create_session():
+def create_session(user_id: str | None = None):
     conversation_id = create_session_id()
-    session = _get_session(conversation_id)
+    session = _get_session(conversation_id, user_id)
     return conversation_id, session
 
 
-def clear_session(conversation_id: str):
+def clear_session(conversation_id: str, user_id: str | None = None):
     session = conversation_sessions.get(conversation_id)
     if session is None:
         raise ValueError("Conversation not found")
+    if session["user_id"] != user_id:
+        raise PermissionError("This conversation belongs to another user.")
 
     session["state"] = ConversationState(
         conversation_id=conversation_id
@@ -70,29 +78,40 @@ def clear_session(conversation_id: str):
     return session
 
 
-def execute(conversation_id: str, query: str):
-    _, session = get_or_create_session(conversation_id)
-    
+def execute(
+    conversation_id: str,
+    query: str,
+    user_id: str | None = None,
+):
+    _, session = get_or_create_session(
+        conversation_id,
+        user_id=user_id,
+    )
+
     return session["resolver"].run(
         query=query,
         state=session["state"]
     )
 
 
-def run_user_input(conversation_id, query):
-    response = execute(conversation_id, query)
-    
+def run_user_input(
+    conversation_id: str,
+    query: str,
+    user_id: str | None = None,
+):
+    response = execute(conversation_id, query, user_id=user_id)
+
     print("\nAI:", response.answer)
-    
+
     # Debug
     print("\nTool results:")
     print(json.dumps(response.data, indent=2))
-    
-    return ConversationResponse (
-        conversation_id = conversation_id,
-        mode = response.mode,
-        message = response.answer,
-        data = response.data
+
+    return ConversationResponse(
+        conversation_id=conversation_id,
+        mode=response.mode,
+        message=response.answer,
+        data=response.data
     )
     
     

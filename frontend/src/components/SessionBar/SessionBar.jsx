@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 
 import {
   Atom,
@@ -17,12 +17,14 @@ import {
 } from "lucide-react";
 
 import CollapsedSessionbar from "./CollapsedSessionbar";
+import { StoreContext } from "../../context/storeContext";
 
 import "./Sessionbar.css";
 
 import { data } from "../../assets/data";
 
 const Sessionbar = () => {
+  const { conversationId } = useContext(StoreContext);
   const [closeSessionPanel, setCloseSessionPanel] = useState(false);
   const [expandedItems, setExpandedItems] = useState(new Set());
 
@@ -64,7 +66,9 @@ const Sessionbar = () => {
             <MonitorDot className="monitor" />
           </h2>
           <h2 style={{ fontSize: "22px" }}>Research Session</h2>
-          <h3>Contextual Evidence</h3>
+          <h3 className="current-session-id">
+            Session ID: <code>{conversationId || "Not started"}</code>
+          </h3>
         </div>
         <div className="panel-close">
           <PanelLeftOpen size={24} onClick={sessionPanelAction} />

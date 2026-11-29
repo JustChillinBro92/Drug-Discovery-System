@@ -15,11 +15,13 @@ import {
   Cpu,
   SendHorizontal,
   BadgeCheck,
-  Dot,
   MessageSquare,
+  CircleFadingPlus,
+  Trash2,
 } from "lucide-react";
 
-import { StoreContext } from "../../context/StoredContext";
+import { StoreContext } from "../../context/storeContext";
+import { authenticatedFetch } from "../../lib/api";
 import AnswerContent from "./AnswerContent";
 
 import "./LiteratureRetrieval.css";
@@ -28,6 +30,8 @@ const LiteratureRetrieval = () => {
   const {
     backendUrl,
     ensureConversation,
+    startNewConversation,
+    clearConversationHistory,
     literatureState,
     updateLiteratureState,
   } = useContext(StoreContext);
@@ -38,6 +42,8 @@ const LiteratureRetrieval = () => {
   const [chatQuery, setChatQuery] = useState(literatureState.chatQuery || "");
   const [isFetching, setIsFetching] = useState(false);
   const [isInquiring, setIsInquiring] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
+  const [isStartingSession, setIsStartingSession] = useState(false);
   const [error, setError] = useState("");
 
   const [papersAdded, setPapersAdded] = useState(
@@ -70,7 +76,7 @@ const LiteratureRetrieval = () => {
 
     try {
       const conversationId = await ensureConversation();
-      const response = await fetch(`${backendUrl}/analyze`, {
+      const response = await authenticatedFetch(`${backendUrl}/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -128,7 +134,7 @@ const LiteratureRetrieval = () => {
 
     try {
       const conversationId = await ensureConversation();
-      const response = await fetch(`${backendUrl}/analyze`, {
+      const response = await authenticatedFetch(`${backendUrl}/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -167,12 +173,56 @@ const LiteratureRetrieval = () => {
     }
   };
 
+  const handleClearChat = async () => {
+    if (isClearing || isInquiring || isFetching || isStartingSession) return;
+
+    setError("");
+    setIsClearing(true);
+    try {
+      await clearConversationHistory();
+      setMessages([]);
+      setTypingMessage(null);
+      setChatQuery("");
+    } catch (clearError) {
+      setError(
+        clearError instanceof TypeError
+          ? "Cannot reach the backend!"
+          : clearError.message,
+      );
+    } finally {
+      setIsClearing(false);
+    }
+  };
+
+  const handleNewSession = async () => {
+    if (isStartingSession || isInquiring || isFetching || isClearing) return;
+
+    setError("");
+    setIsStartingSession(true);
+    try {
+      await startNewConversation();
+      setMessages([]);
+      setTypingMessage(null);
+      setChatQuery("");
+    } catch (sessionError) {
+      setError(
+        sessionError instanceof TypeError
+          ? "Cannot reach the backend!"
+          : sessionError.message,
+      );
+    } finally {
+      setIsStartingSession(false);
+    }
+  };
+
   useEffect(() => {
     let isMounted = true;
 
     const fetchCollectionStats = async () => {
       try {
-        const response = await fetch(`${backendUrl}/literature/stats`);
+        const response = await authenticatedFetch(
+          `${backendUrl}/literature/stats`,
+        );
         if (!response.ok) {
           throw new Error("Unable to load active paper count!");
         }
@@ -238,7 +288,7 @@ const LiteratureRetrieval = () => {
               <span>/</span>
               <strong>LITERATURE RETRIEVAL</strong>
             </div>
-            <h1>Literature Acquisition &amp; Semantic RAG Engine</h1>
+            <h1>Literature Acquisition Engine</h1>
             <p>
               Retrieve literature, compute semantic chunk embeddings, and
               inspect citation-grounded evidence. Connected to Europe PMC.
@@ -373,10 +423,28 @@ const LiteratureRetrieval = () => {
             </div>
           </div>
           <div className="chatbox-header-right">
-            <span>
-              <Dot size={20} />
-              {globalActivePapers} Grounded Papers
-            </span>
+            <button
+              type="button"
+              className="new-session-button"
+              onClick={handleNewSession}
+              disabled={
+                isInquiring || isFetching || isClearing || isStartingSession
+              }
+            >
+              <CircleFadingPlus size={15} />
+              {isStartingSession ? "Starting..." : "New session"}
+            </button>
+            <button
+              type="button"
+              className="clear-chat-button"
+              onClick={handleClearChat}
+              disabled={
+                isInquiring || isFetching || isClearing || isStartingSession
+              }
+            >
+              <Trash2 size={15} />
+              {isClearing ? "Clearing..." : "Clear chat"}
+            </button>
           </div>
         </div>
 
@@ -390,7 +458,7 @@ const LiteratureRetrieval = () => {
                 <p>
                   {retrievedTopic
                     ? `Literature retrieval is complete for "${retrievedTopic}". Ask a question to synthesize the indexed evidence.`
-                    : "Enter a topic and fetch literature before asking questions."}
+                    : "Enter a topic above to fetch literature or ask questions."}
                 </p>
               </div>
             </>

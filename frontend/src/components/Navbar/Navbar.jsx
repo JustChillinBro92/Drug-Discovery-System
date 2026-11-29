@@ -1,19 +1,31 @@
-import { useState } from 'react';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
-import { 
-  Bell, 
-  FlaskConical, 
-  CircleUser 
-} from 'lucide-react';
+import { Bell, CircleUser, FlaskConical, LogOut } from "lucide-react";
+
+import { useAuth } from "../../context/auth";
 
 import './Navbar.css';
 
 
 const Navbar = () => {
-  const [currentTab, setCurrentTab] = useState('active');
+  const [currentTab, setCurrentTab] = useState("active");
+  const [signOutError, setSignOutError] = useState("");
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
 
   const handleTabClick = (tabId) => {
     setCurrentTab(tabId);
+  };
+
+  const handleSignOut = async () => {
+    setSignOutError("");
+    try {
+      await signOut();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setSignOutError(error.message || "Unable to sign out.");
+    }
   };
 
   return (
@@ -21,20 +33,20 @@ const Navbar = () => {
       <div className="navbar-left">
         <button
           type="button"
-          className={`navbar-tab ${currentTab === 'active' ? 'active' : ''}`}
-          onClick={() => handleTabClick('active')}
+          className={`navbar-tab ${currentTab === "active" ? "active" : ""}`}
+          onClick={() => handleTabClick("active")}
         >
           <span>Active Session</span>
-          {currentTab === 'active' && <div className="tab-underline" />}
+          {currentTab === "active" && <div className="tab-underline" />}
         </button>
 
         <button
           type="button"
-          className={`navbar-tab ${currentTab === 'past' ? 'active' : ''}`}
-          onClick={() => handleTabClick('past')}
+          className={`navbar-tab ${currentTab === "past" ? "active" : ""}`}
+          onClick={() => handleTabClick("past")}
         >
           <span>Past Sessions</span>
-          {currentTab === 'past' && <div className="tab-underline" />}
+          {currentTab === "past" && <div className="tab-underline" />}
         </button>
       </div>
 
@@ -56,14 +68,24 @@ const Navbar = () => {
           <FlaskConical size={20} strokeWidth={1.75} />
         </button>
 
+        <div className="navbar-user">
+          <CircleUser size={21} strokeWidth={1.75} />
+          <span>{user?.email}</span>
+        </div>
         <button
           type="button"
-          className="navbar-icon-btn"
-          aria-label="User Profile"
+          className="navbar-icon-btn navbar-sign-out"
+          aria-label="Sign out"
+          onClick={handleSignOut}
         >
-          <CircleUser size={21} strokeWidth={1.75} />
+          <LogOut size={18} strokeWidth={1.75} />
         </button>
       </div>
+      {signOutError && (
+        <span className="navbar-auth-error" role="alert">
+          {signOutError}
+        </span>
+      )}
     </nav>
   );
 };

@@ -63,6 +63,38 @@
   height: 100%;
 }
 
+.drug-navbar .navbar-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.drug-navbar .navbar-user span {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drug-navbar .navbar-sign-out {
+  border-radius: 8px;
+}
+
+.drug-navbar .navbar-auth-error {
+  position: absolute;
+  top: 58px;
+  right: 12px;
+  z-index: 2;
+  padding: 8px 10px;
+  border: 1px solid #fecaca;
+  border-radius: 7px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 12px;
+}
+
 .drug-navbar .navbar-divider {
   width: 1px;
   height: 22px;
@@ -97,4 +129,14 @@
 .drug-navbar .navbar-icon-btn:hover {
   color: #2e5bff;
   background-color: rgba(71, 71, 71, 0.095);
+}
+
+@media (max-width: 640px) {
+  .drug-navbar {
+    padding: 0 12px;
+  }
+
+  .drug-navbar .navbar-user span {
+    display: none;
+  }
 }

@@ -8,7 +8,7 @@ import {
   CirclePile,
 } from "lucide-react";
 
-import { StoreContext } from "../../context/StoredContext";
+import { StoreContext } from "../../context/storeContext";
 
 import "./Compound.css";
 

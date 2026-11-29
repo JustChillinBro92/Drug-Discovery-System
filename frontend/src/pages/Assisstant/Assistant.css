@@ -8,6 +8,62 @@
   flex: 0 0 auto;
 }
 
+.assistant-session-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.assistant-new-session,
+.assistant-clear-chat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.assistant-new-session {
+  border-color: #0649db;
+  color: #ffffff;
+  background: #054eeb;
+}
+
+.assistant-new-session:hover:not(:disabled) {
+  border-color: #043bb5;
+  background: #0848d4;
+}
+
+.assistant-clear-chat {
+  border-color: #cbd5e1;
+  color: #526b8d;
+  background: #ffffff;
+}
+
+.assistant-clear-chat:hover:not(:disabled) {
+  border-color: #fecaca;
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+.assistant-new-session:disabled,
+.assistant-clear-chat:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .assistant-card .engine-ready {
   min-width: 150px;
 }
@@ -20,33 +76,6 @@
   width: 100%;
   min-height: 0;
   margin: 0 auto;
-}
-
-.assistant-back {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 1px solid #dce1ec;
-  border-radius: 6px;
-  color: #526b8d;
-  background: #ffffff;
-  cursor: pointer;
-  transition:
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background 0.15s ease;
-}
-
-.assistant-back:hover {
-  border-color: #b8c6ff;
-  color: #0649db;
-  background: #f7f8ff;
 }
 
 .assistant-empty-state {
@@ -91,33 +120,6 @@
   color: #7d8495;
   font-size: 14px;
   line-height: 1.6;
-}
-
-.resume-session {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 170px;
-  height: 38px;
-  margin-top: 20px;
-  border: 1px solid #b8c6ff;
-  border-radius: 5px;
-  color: #0649db;
-  background: #ffffff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background 0.15s ease;
-}
-
-.resume-session:hover {
-  border-color: #0649db;
-  background: #f1f4ff;
 }
 
 .assistant-messages {

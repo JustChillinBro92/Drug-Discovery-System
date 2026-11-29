@@ -1,7 +1,7 @@
 import { useState, useContext, useMemo } from "react";
 import { Download, Plus, Search, SquareArrowOutUpRight } from "lucide-react";
 
-import { StoreContext } from "../../../context/StoredContext";
+import { StoreContext } from "../../../context/storeContext";
 
 import "./RecentCompunds.css";
 
