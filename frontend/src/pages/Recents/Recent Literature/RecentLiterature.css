@@ -256,6 +256,21 @@
   gap: 15px;
 }
 
+.literature-history-message {
+  margin: 0;
+  padding: 22px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #fff;
+  color: #526b8d;
+  font-size: 14px;
+}
+
+.literature-history-message.error {
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
 .literature-paper:hover {
   border-color: #8da4f7;
 }
@@ -347,6 +362,65 @@
   line-height: 1.4;
 }
 
+.literature-paper-abstract {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: -4px 0 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.literature-paper-abstract:focus-visible {
+  outline: 2px solid #0649db;
+  outline-offset: 3px;
+}
+
+.literature-paper-abstract-quote {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  margin: 0 0 18px;
+  padding: 8px 10px;
+  border-radius: 0px 4px 4px 0px;
+  box-shadow: 0 5px 8px rgba(15, 23, 42, 0.08);
+  border-left: 2px solid #c8d3fe;
+  color: #526b8d;
+  background: #dce0fd50;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.literature-paper-abstract-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.abstract-dropdown {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.literature-paper-abstract[aria-expanded="true"]
+  .literature-paper-abstract-quote {
+  border-color: #2e5bff;
+}
+
+.literature-paper-abstract[aria-expanded="true"]
+  .literature-paper-abstract-quote
+  .abstract-dropdown {
+  align-self: flex-start;
+}
+
 .paper-detail-row {
   display: flex;
   align-items: flex-start;
@@ -410,6 +484,11 @@
     background-color 0.15s ease,
     color 0.15s ease,
     border-color 0.15s ease;
+}
+
+.literature-paper-abstract:hover .literature-paper-abstract-quote {
+  background-color: #dce0fd64;
+  border-color: #2e5bff;
 }
 
 .paper-europe-pmc:hover {

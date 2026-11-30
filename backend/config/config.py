@@ -26,6 +26,9 @@ class Settings:
     OPENAI_MODEL = os.getenv("OPENAI_MODEL")
 
     SUPABASE_URL = os.getenv("SUPABASE_URL")
+    SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY")
+    SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
     SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY")
+    SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
     
 settings = Settings() 

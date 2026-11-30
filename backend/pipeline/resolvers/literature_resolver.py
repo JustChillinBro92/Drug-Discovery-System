@@ -2,6 +2,7 @@ import uuid
 
 from models.conversation_state import LiteratureRetrievalState
 from models.pipeline_response import PipelineResponse
+from services.supabase_literature_repository import literature_repository
 
 
 class LiteratureResolver:
@@ -43,6 +44,14 @@ class LiteratureResolver:
             self.dependencies.vector_store.add_documents(chunks, embeddings)
             added_papers += 1
             total_chunks += len(chunks)
+
+        user_id = kwargs.get("user_id")
+        if user_id:
+            literature_repository.record_retrieval(
+                user_id=user_id,
+                query=request.query,
+                papers=papers,
+            )
 
         collection_stats = self.dependencies.vector_store.get_collection_stats()
 

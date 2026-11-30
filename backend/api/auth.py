@@ -18,7 +18,10 @@ def require_authenticated_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    if not settings.SUPABASE_URL or not settings.SUPABASE_ANON_KEY:
+    publishable_key = (
+        settings.SUPABASE_PUBLISHABLE_KEY or settings.SUPABASE_ANON_KEY
+    )
+    if not settings.SUPABASE_URL or not publishable_key:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Supabase authentication is not configured on the backend.",
@@ -28,7 +31,7 @@ def require_authenticated_user(
         response = requests.get(
             f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/user",
             headers={
-                "apikey": settings.SUPABASE_ANON_KEY,
+                "apikey": publishable_key,
                 "Authorization": f"Bearer {credentials.credentials}",
             },
             timeout=5,

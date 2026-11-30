@@ -10,12 +10,17 @@ A retrieval-augmented drug discovery backend built with FastAPI. The service com
 *env*:
 ```sh
 - APP_NAME=Drug Discovery RAG
-
 - HF_TOKEN=<your_hugging_face_token>
+
+- SUPABASE_URL=<https://your-project.supabase.co>
+- SUPABASE_PUBLISHABLE_KEY=<sb_publishable_...>
+- SUPABASE_SECRET_KEY=<sb_secret_...>
+
 - NEO4J_URI=<your_neo4j_uri>
 - NEO4J_USERNAME=<your_neo4j_username>
 - NEO4J_PASSWORD=<your_neo4j_password>
 - NEO4J_CA_BUNDLE=<optional_path_to_ca_bundle_pem>
+
 - OPENAI_WRAPPER_KEY=<your_groq_openai_key>
 - OPENAI_API_KEY=<your_groq_openai_key>
 - OPENAI_MODEL=openai/gpt-oss-120b
@@ -29,6 +34,22 @@ A retrieval-augmented drug discovery backend built with FastAPI. The service com
 - MESH_RDF_API_URL=https://id.nlm.nih.gov/mesh
 ```
 
+- Create `frontend/.env`
+
+*env*:
+```sh
+- VITE_SUPABASE_URL=<https://your-project.supabase.co>
+- VITE_SUPABASE_PUBLISHABLE_KEY=<sb_publishable_...>
+- VITE_BACKEND_URL=http://127.0.0.1:8000
+```
+
+## Supabase Literature History
+
+The backend stores paper-acquisition queries and their returned paper metadata
+and abstracts in Supabase. Paper chunks and embeddings remain in Qdrant. 
+
+Run [`backend/migrations/20261130_literature_history.sql`]
+(backend/migrations/20261130_literature_history.sql) in the Supabase SQL Editor.
 
 ## Start the Backend
 
@@ -72,6 +93,11 @@ Checks whether the API is healthy.
 ```sh
 http GET http://127.0.0.1:8000/health
 ```
+
+### `GET /literature/retrievals`
+
+Returns the signed-in user's literature-acquisition history, including each
+search and its linked papers. Requires a valid Supabase access token.
 
 ### `POST /analyze`
 

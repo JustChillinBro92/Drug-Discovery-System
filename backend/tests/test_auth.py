@@ -11,12 +11,14 @@ from config.config import settings
 class SupabaseAuthenticationTests(unittest.TestCase):
     def setUp(self):
         self.original_url = settings.SUPABASE_URL
+        self.original_publishable_key = settings.SUPABASE_PUBLISHABLE_KEY
         self.original_anon_key = settings.SUPABASE_ANON_KEY
         settings.SUPABASE_URL = "https://example.supabase.co"
-        settings.SUPABASE_ANON_KEY = "test-anon-key"
+        settings.SUPABASE_PUBLISHABLE_KEY = "test-publishable-key"
 
     def tearDown(self):
         settings.SUPABASE_URL = self.original_url
+        settings.SUPABASE_PUBLISHABLE_KEY = self.original_publishable_key
         settings.SUPABASE_ANON_KEY = self.original_anon_key
 
     def test_rejects_missing_credentials(self):
@@ -56,6 +58,10 @@ class SupabaseAuthenticationTests(unittest.TestCase):
         self.assertEqual(
             mock_get.call_args.kwargs["headers"]["Authorization"],
             "Bearer valid-token",
+        )
+        self.assertEqual(
+            mock_get.call_args.kwargs["headers"]["apikey"],
+            "test-publishable-key",
         )
 
 

@@ -18,6 +18,10 @@ from pipeline.run_free_conversation import (
     get_or_create_session,
     run_user_input
 )
+from services.supabase_literature_repository import (
+    SupabasePersistenceError,
+    literature_repository,
+)
 
 from services.sources.chembl_service import chembl_service
 from rag.vector_store import vector_store
@@ -36,6 +40,17 @@ def health_check():
 @router.get("/literature/stats")
 def literature_stats(_user: dict = Depends(require_authenticated_user)):
     return vector_store.get_collection_stats()
+
+
+@router.get("/literature/retrievals")
+def literature_retrievals(user: dict = Depends(require_authenticated_user)):
+    try:
+        return literature_repository.list_retrievals(user_id=user["id"])
+    except SupabasePersistenceError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
 
 
 @router.post("/sessions")
@@ -77,6 +92,7 @@ def analyze(
     
     if request.mode == "literature_acquisition":
         arguments["page_size"] = request.page_size
+        arguments["user_id"] = user["id"]
     elif request.mode == "similar_compound_search":
         arguments["target_compounds"] = request.target_compounds
     
@@ -97,12 +113,18 @@ def analyze(
             detail="conversation_id is required"
         )
 
-    result = execute(
-        mode=request.mode,
-        query=request.query,
-        state=session["state"],
-        **arguments
-    )
+    try:
+        result = execute(
+            mode=request.mode,
+            query=request.query,
+            state=session["state"],
+            **arguments
+        )
+    except SupabasePersistenceError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
 
     return AnalysisResponse(
         conversation_id=conversation_id,

@@ -71,10 +71,11 @@
 .assistant-workspace {
   position: relative;
   display: flex;
-  flex: 1;
+  flex: 0 0 auto;
+  min-height: 0;
+  height: clamp(480px, 100vh, 652px);
   flex-direction: column;
   width: 100%;
-  min-height: 0;
   margin: 0 auto;
 }
 
