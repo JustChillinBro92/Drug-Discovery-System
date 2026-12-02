@@ -1,7 +1,9 @@
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   CircleCheck,
   ShieldCheck,
   TriangleAlert,
@@ -11,6 +13,96 @@ import {
 import { StoreContext } from "../../context/storeContext";
 
 import "./Compound.css";
+
+const excludedProteinFields = new Set([
+  "component_description",
+  "activities_no",
+  "component_type",
+  "proteins_name",
+  "protein_name",
+]);
+
+const formatFieldLabel = (field) =>
+  field
+    .split("_")
+    .map((part) => {
+      const lowerPart = part.toLowerCase();
+      if (lowerPart === "id") return "ID";
+      if (lowerPart === "uniprot") return "UniProt";
+      if (lowerPart === "chembl") return "ChEMBL";
+      if (lowerPart === "meddra") return "MedDRA";
+      if (lowerPart === "mesh") return "MeSH";
+      return `${part[0].toUpperCase()}${part.slice(1)}`;
+    })
+    .join(" ");
+
+const formatFieldValue = (value) => {
+  if (value === null || value === undefined) {
+    return "—";
+  }
+
+  if (Array.isArray(value)) {
+    return value.length > 0 ? value.join(", ") : "—";
+  }
+
+  if (typeof value === "object") {
+    return JSON.stringify(value);
+  }
+
+  return String(value);
+};
+
+const CompoundDataField = ({ label, value, previewLength = 150 }) => {
+  const [expanded, setExpanded] = useState(false);
+  const formattedValue = formatFieldValue(value);
+  const canCollapse = formattedValue.length > previewLength;
+  const toggleExpanded = () => setExpanded((isExpanded) => !isExpanded);
+
+  return (
+    <div className="compound-data-field">
+      <span>{label}</span>
+      <div
+        className={`compound-data-value${canCollapse ? " expandable" : ""}${expanded ? " expanded" : ""}`}
+        onClick={canCollapse ? toggleExpanded : undefined}
+        onKeyDown={(event) => {
+          if (canCollapse && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            toggleExpanded();
+          }
+        }}
+        role={canCollapse ? "button" : undefined}
+        tabIndex={canCollapse ? 0 : undefined}
+        aria-label={canCollapse ? `${expanded ? "Collapse" : "Expand"} ${label}` : undefined}
+        aria-expanded={canCollapse ? expanded : undefined}
+      >
+        <strong>
+          {canCollapse && !expanded
+            ? `${formattedValue.slice(0, previewLength)}…`
+            : formattedValue}
+        </strong>
+        {canCollapse && (
+          <span className={`compound-data-toggle${expanded ? " expanded" : ""}`} aria-hidden="true">
+            {expanded ? (
+              <ChevronUp size={16} />
+            ) : (
+              <ChevronDown size={16} />
+            )}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const renderFields = (fields) =>
+  fields.map(([label, value, previewLength]) => (
+    <CompoundDataField
+      key={label}
+      label={label}
+      value={value}
+      previewLength={previewLength}
+    />
+  ));
 
 const Compound = ({
   compound_details,
@@ -24,6 +116,9 @@ const Compound = ({
   const compound = compound_details.compound;
   const properties = compound_details.properties;
   const synonyms = compound.synonyms ?? [];
+  const targetProteins = compound_details.proteins ?? [];
+  const sideEffects = compound_details.side_effects ?? [];
+  const treatableDiseases = compound_details.diseases ?? [];
 
   const { url } = useContext(StoreContext);
   const imageUrl = `${url}image/${encodeURIComponent(compound.chembl_id)}.svg`;
@@ -261,6 +356,159 @@ const Compound = ({
               <h3>QED</h3>
               <h4>{properties.qed.toFixed(2)}</h4>
             </div>
+          </div>
+        </div>
+
+        <div className="compound-data-sections">
+          <div className="compound-data-section">
+            <div className="compound-data-heading">
+              <h3>TARGET PROTEINS</h3>
+              <span>{targetProteins.length}</span>
+            </div>
+            {targetProteins.length > 0 ? (
+              <div className="compound-data-grid protein-grid">
+                {targetProteins.map((protein, index) => {
+                  const nestedProtein = protein.protein ?? {};
+                  const proteinFields = Object.entries(protein)
+                    .filter(
+                      ([field]) =>
+                        !excludedProteinFields.has(field) &&
+                        ![
+                          "target_chembl_id",
+                          "target_name",
+                          "accession",
+                          "organism",
+                          "interaction_type",
+                          "protein",
+                        ].includes(field),
+                    )
+                    .map(([field, value]) => [formatFieldLabel(field), value]);
+                  const nestedProteinFields = Object.entries(nestedProtein)
+                    .filter(
+                      ([field]) =>
+                        !excludedProteinFields.has(field) &&
+                        field !== "uniprot_id" &&
+                        field !== "organism" &&
+                        field !== "gene_symbol" &&
+                        field !== "subcellular_location" &&
+                        field !== "sequence" &&
+                        field !== "sequence_length",
+                    )
+                    .map(([field, value]) => [formatFieldLabel(field), value]);
+
+                  return (
+                    <article
+                      className="compound-data-card"
+                      key={protein.target_chembl_id ?? `target-${index}`}
+                    >
+                      <div className="compound-data-field-row protein-id-row">
+                        {renderFields([
+                          ["ChEMBL ID", protein.target_chembl_id],
+                          ["UniProt ID", nestedProtein.uniprot_id],
+                          ["Accession", protein.accession],
+                        ])}
+                      </div>
+                      <div className="compound-data-field-row protein-main-row">
+                        {renderFields([
+                          ["Name", protein.target_name],
+                          ["Gene Symbol", nestedProtein.gene_symbol],
+                          ["Interaction Type", protein.interaction_type],
+                        ])}
+                      </div>
+                      <div className="compound-data-field-row protein-organism-row">
+                        {renderFields([
+                          ["Organism", protein.organism],
+                          [
+                            "Subcellular Location",
+                            nestedProtein.subcellular_location,
+                          ],
+                        ])}
+                      </div>
+                      {renderFields([
+                        ...proteinFields,
+                        ...nestedProteinFields,
+                      ])}
+                      <div className="compound-data-field-row protein-sequence-row">
+                        {renderFields([
+                          ["Sequence", nestedProtein.sequence, 60],
+                          ["Sequence Length", nestedProtein.sequence_length],
+                        ])}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="compound-data-empty">No target proteins available.</p>
+            )}
+          </div>
+
+          <div className="compound-data-section">
+            <div className="compound-data-heading">
+              <h3>POTENTIAL SIDE EFFECTS</h3>
+              <span>{sideEffects.length}</span>
+            </div>
+            {sideEffects.length > 0 ? (
+              <div className="compound-data-grid">
+                {sideEffects.map((sideEffect, index) => (
+                  <article
+                    className="compound-data-card"
+                    key={`${sideEffect.meddra_id ?? "side-effect"}-${index}`}
+                  >
+                    {renderFields(
+                      Object.entries(sideEffect).map(([field, value]) => [
+                        formatFieldLabel(field),
+                        value,
+                      ]),
+                    )}
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="compound-data-empty">
+                No side effects available.
+              </p>
+            )}
+          </div>
+
+          <div className="compound-data-section">
+            <div className="compound-data-heading">
+              <h3>TREATABLE DISEASES</h3>
+              <span>{treatableDiseases.length}</span>
+            </div>
+            {treatableDiseases.length > 0 ? (
+              <div className="compound-data-grid disease-grid">
+                {treatableDiseases.map((disease, index) => (
+                  <article
+                    className="compound-data-card"
+                    key={`${disease.mesh_id ?? "disease"}-${index}`}
+                  >
+                    <div className="compound-data-field-row disease-id-row">
+                      {renderFields([
+                        ["MeSH ID", disease.mesh_id],
+                        ["MeSH Concept ID", disease.mesh_concept_id],
+                      ])}
+                    </div>
+                    {renderFields(
+                      Object.entries(disease)
+                        .filter(
+                          ([field]) =>
+                            field !== "mesh_id" &&
+                            field !== "mesh_concept_id",
+                        )
+                        .map(([field, value]) => [
+                          formatFieldLabel(field),
+                          value,
+                        ]),
+                    )}
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="compound-data-empty">
+                No treatable diseases available.
+              </p>
+            )}
           </div>
         </div>
       </section>

@@ -211,12 +211,12 @@
   overflow-x: auto;
 }
 
-.queue-item {
+.analyzed-compounds-list .queue-item {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 0.2rem;
-  min-width: 130px;
+  gap: 0.6rem;
+  width: 130px;
   height: 35px;
   padding: 0 13px;
   border: 1px solid #cbd5e1;
@@ -230,12 +230,20 @@
     background-color 0.1s ease;
 }
 
-.analyzed-compounds-list .add {
-  background-color: rgba(137, 137, 137, 0.121);
-  color: #0649db;
-  font-size: 11px;
-  font-weight: 600;
+.analyzed-compounds-list .queue-item p {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  width: 100%;
+
+  mask-image: linear-gradient(to right, black 90%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, black 85%, transparent 100%);
 }
+
+.analyzed-compounds-list .queue-item .remove {
+  display: none;
+  flex-shrink: 0;
+} 
 
 .run-analysis:hover {
   transform: translateX(3px);
@@ -247,11 +255,19 @@
   font-family: inherit;
 }
 
-.queue-item:hover {
-  border-color: #0649db;
-  color: #fff;
-  background: #3159f5;
-  font-weight: 500;
+.analyzed-compounds-list .queue-item:hover:not(:disabled) p {
+  width: fit-content;
+}
+
+.analyzed-compounds-list .queue-item:hover:not(:disabled) .remove {
+  display: flex;
+}
+
+.analyzed-compounds-list .queue-item:hover:not(:disabled) {
+  border-color: #fecaca;
+  color: #b91c1c;
+  background: #fef2f2;
+  font-weight: 430;
 }
 
 @media (max-width: 700px) {

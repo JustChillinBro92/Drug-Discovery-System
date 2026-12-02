@@ -339,7 +339,7 @@ export const data = {
   },
 };
 
-const compound_data = {
+export const compound_data = {
   compound: {
     original_text: "aspirin",
     canonical_name: "ASPIRIN",

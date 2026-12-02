@@ -509,3 +509,174 @@
   border-top-left-radius: 0px;
   border-bottom-left-radius: 0px;
 }
+
+.compound .compound-container .compound-data-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.compound .compound-container .compound-data-section {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.compound .compound-container .compound-data-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(0, 0, 0, 0.53);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.compound .compound-container .compound-data-heading span {
+  padding: 3px 7px;
+  border-radius: 12px;
+  color: #0649db;
+  background: rgba(6, 73, 219, 0.08);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.compound .compound-container .compound-data-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.compound .compound-container .compound-data-grid.protein-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.compound .compound-container .compound-data-grid.disease-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.compound .compound-container .compound-data-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+  padding: 22px 21px 24px;
+  border: 1px solid #c7d8e9;
+  border-radius: 9px;
+  color: #0f172a;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(6, 73, 219, 0.05) 0%,
+      rgba(6, 73, 219, 0.05) 30%,
+      transparent 50%
+    ),
+    #fff;
+  box-shadow: 0 5px 12px rgba(15, 23, 42, 0.08);
+}
+
+.compound .compound-container .compound-data-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.compound .compound-container .compound-data-field-row.protein-id-row,
+.compound .compound-container .compound-data-field-row.protein-main-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.compound .compound-container .compound-data-field-row.protein-organism-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.compound .compound-container .compound-data-field-row.protein-sequence-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.compound
+  .compound-container
+  .compound-data-field-row.protein-sequence-row
+  > .compound-data-field:first-child {
+  grid-column: span 2;
+}
+
+.compound
+  .compound-container
+  .compound-data-field-row.protein-organism-row
+  > .compound-data-field:nth-child(2) {
+  grid-column: span 2;
+}
+
+.compound .compound-container .compound-data-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.compound .compound-container .compound-data-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 2px;
+  background-color: rgba(71, 71, 71, 0.052);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.08);
+}
+
+.compound .compound-container .compound-data-value.expandable {
+  cursor: pointer;
+}
+
+.compound .compound-container .compound-data-value.expandable:focus-visible {
+  outline: 2px solid #0649db;
+  outline-offset: 2px;
+}
+
+.compound .compound-container .compound-data-field span {
+  color: rgba(7, 7, 7, 0.603);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.compound .compound-container .compound-data-field strong {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  color: rgba(7, 7, 7, 0.6);
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.compound .compound-container .compound-data-toggle {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  color: #526b8d;
+  background: transparent;
+}
+
+.compound .compound-container .compound-data-toggle.expanded {
+  position: sticky;
+  top: 8px;
+}
+
+.compound
+  .compound-container
+  .compound-data-value.expandable:hover
+  .compound-data-toggle {
+  color: #0649db;
+}
+
+.compound .compound-container .compound-data-empty {
+  color: rgba(71, 71, 71, 0.7);
+  font-size: 13px;
+}

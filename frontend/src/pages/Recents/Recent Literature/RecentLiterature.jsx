@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Plus,
   ExternalLink,
@@ -6,7 +7,6 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 
 import { StoreContext } from "../../../context/storeContext";
 import { authenticatedFetch } from "../../../lib/api";
@@ -96,8 +96,9 @@ const renderAbstractText = (text) => {
 };
 
 const RecentLiterature = () => {
-  const { backendUrl } = useContext(StoreContext);
   const navigate = useNavigate();
+  const { backendUrl } = useContext(StoreContext);
+ 
   const [retrievals, setRetrievals] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -118,7 +119,7 @@ const RecentLiterature = () => {
   };
 
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
 
     const fetchRetrievals = async () => {
       setIsLoading(true);
@@ -127,39 +128,36 @@ const RecentLiterature = () => {
       try {
         const response = await authenticatedFetch(
           `${backendUrl}/literature/retrievals`,
+          { signal: controller.signal },
         );
+
         if (!response.ok) {
           const errorResponse = await response.json();
           throw new Error(
-            errorResponse.detail ||
-              `Unable to load retrieval history (HTTP ${response.status}).`,
+            errorResponse.detail || "Unable to load retrieval history.",
           );
         }
 
         const history = await response.json();
-        if (!Array.isArray(history)) {
-          throw new Error("Supabase returned invalid retrieval history.");
-        }
-        if (isMounted) {
-          setRetrievals(history);
-        }
+        setRetrievals(history);
       } catch (fetchError) {
-        if (isMounted) {
-          setError(
-            fetchError instanceof TypeError
-              ? "Unable to reach the backend."
-              : fetchError.message,
-          );
-        }
+        if (fetchError.name === "AbortError") return;
+
+        setError(
+          fetchError instanceof TypeError
+            ? "Unable to reach the backend."
+            : fetchError.message,
+        );
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     };
 
     fetchRetrievals();
-    return () => {
-      isMounted = false;
-    };
+
+    return () => controller.abort();
   }, [backendUrl]);
 
   const papers = useMemo(() => {

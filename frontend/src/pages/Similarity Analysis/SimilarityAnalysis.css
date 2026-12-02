@@ -1,3 +1,4 @@
+.add-compound,
 .run-similarity {
   display: flex;
   align-items: center;
@@ -16,8 +17,22 @@
   transition: 0.05s ease-in;
 }
 
-.run-similarity:hover {
+.query-compound {
+  margin-top: 17px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.query-compound-list {
+  justify-content: space-between;
+  overflow-x: hidden;
+}
+
+.add-compound:hover {
   transform: translateX(3px);
+}
+.run-similarity:hover {
+  transform: translateX(-3px);
 }
 
 @media (max-width: 700px) {
@@ -30,4 +45,4 @@
   .run-similarity {
     width: 100%;
   }
-}   
+}

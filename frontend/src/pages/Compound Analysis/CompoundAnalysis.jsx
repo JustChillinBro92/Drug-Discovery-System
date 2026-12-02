@@ -5,6 +5,7 @@ import {
   SquareMenu,
   Microscope,
   CirclePlus,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -12,11 +13,25 @@ import Compound from "../../components/Compound/Compound";
 
 import "./CompoundAnalysis.css";
 
-import { data } from "../../assets/data";
+import { compound_data, data } from "../../assets/data";
 
 const CompoundAnalysis = () => {
   const compounds = data.state.analyzed_compounds;
   const [activeIndex, setActiveIndex] = useState(0);
+  const activeCompoundDetails = compounds[activeIndex]?.compound_details;
+  const compoundDetails = activeCompoundDetails
+    ? {
+        ...activeCompoundDetails,
+        ...(activeCompoundDetails.compound.chembl_id ===
+        compound_data.compound.chembl_id
+          ? {
+              proteins: compound_data.proteins,
+              side_effects: compound_data.side_effects,
+              diseases: compound_data.diseases,
+            }
+          : {}),
+      }
+    : null;
 
   return (
     <main className="compound-analysis">
@@ -45,6 +60,10 @@ const CompoundAnalysis = () => {
               <X size={17} />
             </button>
           </div>
+          <button type="submit" className="run-analysis">
+            <CirclePlus size={17} />
+            <span>Add Compound</span>
+          </button>
           <button type="submit" className="run-analysis">
             <Play size={17} />
             <span>Run Analysis</span>
@@ -79,25 +98,24 @@ const CompoundAnalysis = () => {
           </div>
           <div className="analyzed-compounds-list">
             <button type="button" className="queue-item">
-              Aspirin
+              <p>Aspirin</p>
+              <Trash2 className="remove" size={15} />
             </button>
             <button type="button" className="queue-item">
-              Ibuprofen
+              <p>Ibuprofen</p>
+              <Trash2 className="remove" size={15} />
             </button>
             <button type="button" className="queue-item">
-              Paracetamol
-            </button>
-            <button type="button" className="queue-item add">
-              <CirclePlus size={14} />
-              ADD COMPOUND
+              <p>Paracetamol</p>
+              <Trash2 className="remove" size={15} />
             </button>
           </div>
         </div>
       </section>
 
-      {compounds.length > 0 && (
+      {compoundDetails && (
         <Compound
-          compound_details={compounds[activeIndex].compound_details}
+          compound_details={compoundDetails}
           onPrevious={() => setActiveIndex((index) => Math.max(index - 1, 0))}
           onNext={() =>
             setActiveIndex((index) => Math.min(index + 1, compounds.length - 1))

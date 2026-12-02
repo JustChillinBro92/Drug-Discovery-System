@@ -4,7 +4,7 @@ import Compound from "../Compound/Compound";
 
 import "./Similarity.css";
 
-import { data } from "../../assets/data";
+import { compound_data, data } from "../../assets/data";
 
 const Similarity = ({ 
   reference_compound, 
@@ -25,7 +25,14 @@ const Similarity = ({
       <Compound
         compound_details={{
           compound: reference_compound, 
-          properties: reference_compound_properties
+          properties: reference_compound_properties,
+          ...(reference_compound.chembl_id === compound_data.compound.chembl_id
+            ? {
+                proteins: compound_data.proteins,
+                side_effects: compound_data.side_effects,
+                diseases: compound_data.diseases,
+              }
+            : {}),
         }}
       />
 
