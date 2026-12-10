@@ -21,6 +21,7 @@ const Assistant = () => {
     ensureConversation,
     startNewConversation,
     clearConversationHistory,
+    refreshConversationState,
   } = useContext(StoreContext);
   const { user } = useAuth();
   const assistantActiveKey = `drug-discovery-assistant-active:${user.id}`;
@@ -50,18 +51,12 @@ const Assistant = () => {
 
   useEffect(() => {
     if (messages.length > 0) {
-      sessionStorage.setItem(
-        assistantMessagesKey,
-        JSON.stringify(messages),
-      );
+      sessionStorage.setItem(assistantMessagesKey, JSON.stringify(messages));
     }
   }, [assistantMessagesKey, messages]);
 
   useEffect(() => {
-    sessionStorage.setItem(
-      assistantActiveKey,
-      String(assistantActive),
-    );
+    sessionStorage.setItem(assistantActiveKey, String(assistantActive));
   }, [assistantActive, assistantActiveKey]);
 
   useEffect(() => {
@@ -102,9 +97,9 @@ const Assistant = () => {
       const response = await authenticatedFetch(
         `${backendUrl}/c/${activeConversationId}`,
         {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: trimmedQuery }),
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: trimmedQuery }),
         },
       );
 
@@ -113,6 +108,7 @@ const Assistant = () => {
       }
 
       const result = await response.json();
+      await refreshConversationState();
       setMessages((currentMessages) => [
         ...currentMessages,
         {
@@ -185,7 +181,9 @@ const Assistant = () => {
   };
 
   return (
-    <main className={`assistant-analysis compound-analysis ${hasMessages ? "chat-active" : ""}`}>
+    <main
+      className={`assistant-analysis compound-analysis ${hasMessages ? "chat-active" : ""}`}
+    >
       <header className="compound-card assistant-card">
         <div className="compound-header">
           <div>
@@ -217,7 +215,7 @@ const Assistant = () => {
               disabled={isSending || isClearing || isStartingSession}
             >
               <Trash2 size={15} />
-              {isClearing ? "Clearing..." : "Clear Chat"}
+              {isClearing ? "Clearing..." : "Clear Session"}
             </button>
           </div>
         </div>
@@ -226,15 +224,17 @@ const Assistant = () => {
       <section className="assistant-workspace compound-card">
         {!hasMessages ? (
           <div className="assistant-empty-state">
-            <div className="assistant-mark">
-              <Bot size={28} />
+            <div className="empty-state-content">
+              <div className="assistant-mark">
+                <Bot size={28} />
+              </div>
+              <p className="eyebrow">DRUG DISCOVERY AI</p>
+              <h2>How can I assist your research?</h2>
+              <p className="empty-description">
+                Ask about compounds, biomedical literature, targets, potential
+                side effects or treatable diseases.
+              </p>
             </div>
-            <p className="eyebrow">DRUG DISCOVERY AI</p>
-            <h2>How can I assist your research?</h2>
-            <p className="empty-description">
-              Ask about compounds, biomedical literature, targets, potential
-              side effects or treatable diseases.
-            </p>
           </div>
         ) : (
           <div className="assistant-messages" ref={messagesRef}>

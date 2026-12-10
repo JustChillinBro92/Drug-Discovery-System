@@ -408,7 +408,7 @@
 }
 .chatbox-card {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 0 auto;
   flex-direction: column;
   height: clamp(480px, 100vh, 680px);
   min-height: 0;

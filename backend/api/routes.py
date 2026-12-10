@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import ValidationError
 
 from api.request_models import (
     AnalysisRequest,
     ConversationRequest
 )
+from models.conversation_state import ConversationState
 from api.auth import require_authenticated_user
 from api.response_models import (
     HealthCheckResponse,
@@ -11,7 +13,7 @@ from api.response_models import (
     ConversationResponse
 )
 
-from pipeline.run_pipeline import execute
+from pipeline.run_pipeline import execute, orchestrator
 from pipeline.run_free_conversation import (
     clear_session,
     create_session,
@@ -22,11 +24,65 @@ from services.supabase_literature_repository import (
     SupabasePersistenceError,
     literature_repository,
 )
+from services.supabase_conversation_repository import conversation_repository
 
 from services.sources.chembl_service import chembl_service
 from rag.vector_store import vector_store
 
 router = APIRouter()
+
+
+def _load_persisted_session(conversation_id, user_id):
+    try:
+        _, session = get_or_create_session(
+            conversation_id,
+            user_id=user_id,
+        )
+    except PermissionError as error:
+        raise HTTPException(
+            status_code=403,
+            detail=str(error)
+        ) from error
+
+    if not session.get("state_loaded", False):
+        state_data = conversation_repository.load_state(
+            conversation_id,
+            user_id
+        )
+        if state_data is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Conversation not found."
+            )
+        try:
+            session["state"] = ConversationState.model_validate(state_data)
+        except ValidationError as error:
+            raise HTTPException(
+                status_code=503,
+                detail="Stored conversation state is invalid."
+            ) from error
+        session["state_loaded"] = True
+
+    return session
+
+
+def _persist_session(session):
+    conversation_repository.save_state(
+        conversation_id=session["state"].conversation_id,
+        user_id=session["user_id"],
+        state=session["state"].model_dump(mode="json"),
+    )
+
+
+def _run_and_persist(session, operation):
+    previous_state = session["state"].model_copy(deep=True)
+    try:
+        result = operation()
+        _persist_session(session)
+        return result
+    except SupabasePersistenceError:
+        session["state"] = previous_state
+        raise
 
 
 @router.get("/health", response_model= HealthCheckResponse)
@@ -55,7 +111,15 @@ def literature_retrievals(user: dict = Depends(require_authenticated_user)):
 
 @router.post("/sessions")
 def create_conversation(user: dict = Depends(require_authenticated_user)):
-    conversation_id, _ = create_session(user_id=user["id"])
+    conversation_id, session = create_session(user_id=user["id"])
+    try:
+        _persist_session(session)
+    except SupabasePersistenceError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
+    session["state_loaded"] = True
     return {"conversation_id": conversation_id}
 
 
@@ -65,7 +129,19 @@ def clear_conversation(
     user: dict = Depends(require_authenticated_user),
 ):
     try:
+        _load_persisted_session(conversation_id, user["id"])
+        cleared_state = ConversationState(conversation_id=conversation_id)
+        conversation_repository.save_state(
+            conversation_id=conversation_id,
+            user_id=user["id"],
+            state=cleared_state.model_dump(mode="json"),
+        )
         clear_session(conversation_id, user_id=user["id"])
+    except SupabasePersistenceError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
     except ValueError as error:
         raise HTTPException(
             status_code=404,
@@ -96,29 +172,23 @@ def analyze(
     elif request.mode == "similar_compound_search":
         arguments["target_compounds"] = request.target_compounds
     
-    if request.conversation_id is not None:
-        try:
-            conversation_id, session = get_or_create_session(
-                str(request.conversation_id),
-                user_id=user["id"],
-            )
-        except PermissionError as error:
-            raise HTTPException(
-                status_code=403,
-                detail=str(error)
-            ) from error
-    else:
+    if request.conversation_id is None:
         raise HTTPException(
             status_code=400,
             detail="conversation_id is required"
         )
+    conversation_id = str(request.conversation_id)
 
     try:
-        result = execute(
-            mode=request.mode,
-            query=request.query,
-            state=session["state"],
-            **arguments
+        session = _load_persisted_session(conversation_id, user["id"])
+        result = _run_and_persist(
+            session,
+            lambda: execute(
+                mode=request.mode,
+                query=request.query,
+                state=session["state"],
+                **arguments
+            )
         )
     except SupabasePersistenceError as error:
         raise HTTPException(
@@ -131,6 +201,53 @@ def analyze(
         mode=request.mode,
         result=result
     )
+
+
+@router.get("/c/{conversation_id}/compounds/{chembl_id}/{section}")
+def get_compound_section(
+    conversation_id: str,
+    chembl_id: str,
+    section: str,
+    search: str = Query(default="", max_length=100),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    user: dict = Depends(require_authenticated_user),
+):
+    try:
+        session = _load_persisted_session(conversation_id, user["id"])
+        result = _run_and_persist(
+            session,
+            lambda: orchestrator.get_compound_section(
+                state=session["state"],
+                chembl_id=chembl_id,
+                section=section,
+                search=search,
+                limit=limit,
+                offset=offset,
+            )
+        )
+    except SupabasePersistenceError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
+    except ValueError as error:
+        raise HTTPException(
+            status_code=404 if "not part of this conversation" in str(error)
+            else 400,
+            detail=str(error),
+        ) from error
+
+    return {
+        "conversation_id": conversation_id,
+        "chembl_id": chembl_id,
+        "section": section,
+        "items": result["items"],
+        "total": result["total"],
+        "total_count": result["total_count"],
+        "offset": offset,
+        "limit": limit,
+    }
 
 
 @router.get("/image/{chembl_id}")
@@ -159,13 +276,23 @@ def free_conversation(
     user: dict = Depends(require_authenticated_user),
 ):
     try:
-        return run_user_input(
-            conversation_id=conversation_id,
-            query=request.query,
-            user_id=user["id"],
+        session = _load_persisted_session(conversation_id, user["id"])
+        response = _run_and_persist(
+            session,
+            lambda: run_user_input(
+                conversation_id=conversation_id,
+                query=request.query,
+                user_id=user["id"],
+            )
         )
+        return response
     except PermissionError as error:
         raise HTTPException(
             status_code=403,
             detail=str(error)
+        ) from error
+    except SupabasePersistenceError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
         ) from error

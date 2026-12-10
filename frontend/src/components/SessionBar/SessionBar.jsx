@@ -11,7 +11,6 @@ import {
   NotebookText,
   CalendarDays,
   ListChevronsUpDown,
-  ListChevronsDownUp,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -21,23 +20,14 @@ import { StoreContext } from "../../context/storeContext";
 
 import "./Sessionbar.css";
 
-import { data } from "../../assets/data";
-
 const Sessionbar = () => {
-  const { conversationId } = useContext(StoreContext);
+  const {
+    conversationId,
+    conversationState,
+    conversationStateError,
+  } = useContext(StoreContext);
   const [closeSessionPanel, setCloseSessionPanel] = useState(false);
   const [expandedItems, setExpandedItems] = useState(new Set());
-
-  const toggleCompound = (id) => {
-    setExpandedItems((prev) => {
-      const updated = new Set(prev);
-
-      if (updated.has(id)) updated.delete(id);
-      else updated.add(id);
-
-      return updated;
-    });
-  };
 
   const getId = (paper) => {
     if (paper.pmcid) return paper.pmcid;
@@ -51,6 +41,31 @@ const Sessionbar = () => {
     if (/^10\.\d{4,9}\/\S+$/.test(id)) return "DOI";
 
     return "Unknown";
+  };
+
+  const analyzedCompounds = conversationState?.analyzed_compounds ?? [];
+  const literatureRetrievals = conversationState?.literature_retrievals ?? {};
+  const referencedPapers = Object.values(literatureRetrievals)
+    .flatMap((retrieval) => retrieval.referenced_papers ?? [])
+    .filter((paper) => getId(paper));
+  const referencedPaperCount = Array.isArray(
+    conversationState?.referenced_paper_ids,
+  )
+    ? conversationState.referenced_paper_ids.length
+    : referencedPapers.length;
+  const isLoadingState = Boolean(
+    conversationId && !conversationState && !conversationStateError,
+  );
+
+  const toggleCompound = (id) => {
+    setExpandedItems((prev) => {
+      const updated = new Set(prev);
+
+      if (updated.has(id)) updated.delete(id);
+      else updated.add(id);
+
+      return updated;
+    });
   };
 
   const sessionPanelAction = () => {
@@ -82,11 +97,11 @@ const Sessionbar = () => {
             <span>
               <Atom size={16} />
               <h4>Active Compounds</h4>
-              <p className="qty">{data.state.analyzed_compounds.length}</p>
+              <p className="qty">{analyzedCompounds.length}</p>
               <ListChevronsUpDown className="icon" size={22} />
             </span>
             <div className="session-items">
-              {data.state.analyzed_compounds.map((compound) => {
+              {analyzedCompounds.map((compound) => {
                 const compoundData = compound.compound_details.compound;
                 const isExpanded = expandedItems.has(compoundData.chembl_id);
 
@@ -110,21 +125,21 @@ const Sessionbar = () => {
                           <Dna size={16} />
                           <h5>Target Proteins</h5>
                           <p className="qty">
-                            {compound.summary.protein_count}
+                            {compound.summary?.protein_count ?? "—"}
                           </p>
                         </span>
                         <span>
                           <TriangleAlert size={16} />
                           <h5>Potential Side Effects</h5>
                           <p className="qty">
-                            {compound.summary.side_effect_count}
+                            {compound.summary?.side_effect_count ?? "—"}
                           </p>
                         </span>
                         <span>
                           <Germ size={16} />
                           <h5>Treatable Diseases</h5>
                           <p className="qty">
-                            {compound.summary.treatable_disease_count}
+                            {compound.summary?.treatable_disease_count ?? "—"}
                           </p>
                         </span>
                       </div>
@@ -132,6 +147,13 @@ const Sessionbar = () => {
                   </li>
                 );
               })}
+              {analyzedCompounds.length === 0 && (
+                <li className="session-empty">
+                  {isLoadingState
+                    ? "Loading session data..."
+                    : "No compounds analyzed in this session."}
+                </li>
+              )}
             </div>
           </ul>
 
@@ -139,55 +161,68 @@ const Sessionbar = () => {
             <span>
               <ScrollText size={16} />
               <h4>Referenced Papers</h4>
-              <p className="qty">{data.state.referenced_paper_ids.length}</p>
+              <p className="qty">{referencedPaperCount}</p>
               <ListChevronsUpDown className="icon" size={22} />
             </span>
             <div className="session-items">
-              {Object.entries(data.state.literature_retrievals).flatMap(
+              {Object.entries(literatureRetrievals).flatMap(
                 ([retrievalId, retrieval]) =>
-                  retrieval.referenced_papers.map((paper) => {
-                    const paper_id = getId(paper);
-                    const isExpanded = expandedItems.has(paper_id);
+                  (retrieval.referenced_papers ?? [])
+                    .filter((paper) => getId(paper))
+                    .map((paper, index) => {
+                      const paper_id = getId(paper);
+                      const isExpanded = expandedItems.has(paper_id);
 
-                    return (
-                      <li
-                        key={paper_id}
-                        onClick={() => toggleCompound(paper_id)}
-                      >
-                        <div className="compound">
-                          <div className="id">
-                            <h5>{getIdType(paper_id)}:</h5>
-                            <p>{paper_id}</p>
+                      return (
+                        <li
+                          key={`${retrievalId}-${paper_id}-${index}`}
+                          onClick={() => toggleCompound(paper_id)}
+                        >
+                          <div className="compound">
+                            <div className="id">
+                              <h5>{getIdType(paper_id)}:</h5>
+                              <p>{paper_id}</p>
+                            </div>
+                            {isExpanded ? (
+                              <ChevronUp size={20} />
+                            ) : (
+                              <ChevronDown size={20} />
+                            )}
                           </div>
-                          {isExpanded ? (
-                            <ChevronUp size={20} />
-                          ) : (
-                            <ChevronDown size={20} />
+                          {isExpanded && (
+                            <div className="paper-summary">
+                              <span>
+                                <NotebookText size={11} />
+                                <h5>Journal:</h5>
+                                <p className="desc">{paper.journal}</p>
+                              </span>
+                              <span>
+                                <CalendarDays size={11} />
+                                <h5>Year:</h5>
+                                <p className="desc year">
+                                  {paper.publication_year}
+                                </p>
+                              </span>
+                            </div>
                           )}
-                        </div>
-
-                        {isExpanded && (
-                          <div className="paper-summary">
-                            <span>
-                              <NotebookText size={11} />
-                              <h5>Journal:</h5>
-                              <p className="desc">{paper.journal}</p>
-                            </span>
-                            <span>
-                              <CalendarDays size={11} />
-                              <h5>Year:</h5>
-                              <p className="desc year">
-                                {paper.publication_year}
-                              </p>
-                            </span>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  }),
+                        </li>
+                      );
+                    }),
+              )}
+              {referencedPapers.length === 0 && (
+                <li className="session-empty">
+                  {isLoadingState
+                    ? "Loading session data..."
+                    : "No referenced papers in this session."}
+                </li>
               )}
             </div>
           </ul>
+          {conversationStateError && (
+            <p className="session-state-error" role="alert">
+              {conversationStateError}
+            </p>
+          )}
         </div>
       </div>
     </div>

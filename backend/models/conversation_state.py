@@ -9,26 +9,32 @@ from models.compound_analysis import CompoundAnalysis
 
 
 class EntitySummary(BaseModel):
-    protein_count: int = 0
-    side_effect_count: int = 0
-    treatable_disease_count: int = 0
+    protein_count: Optional[int] = None
+    side_effect_count: Optional[int] = None
+    treatable_disease_count: Optional[int] = None
 
 
 class EntityState(BaseModel):
     compound_details: CompoundAnalysis
     summary: EntitySummary = Field(default_factory=EntitySummary)
+    loaded_sections: set[str] = Field(default_factory=set)
     
     def update_compound(self, compound: CompoundAnalysis):
         self.compound_details = compound
 
-    def update_proteins(self, proteins: List):
-        self.summary.protein_count = len(proteins)
+    def mark_section_loaded(self, section: str):
+        self.loaded_sections.add(section)
 
-    def update_side_effects(self, side_effects: List):
-        self.summary.side_effect_count = len(side_effects)
-
-    def update_treatable_diseases(self, diseases: List):
-        self.summary.treatable_disease_count = len(diseases)
+    def update_section_count(self, section: str, count: int):
+        count_fields = {
+            "proteins": "protein_count",
+            "side_effects": "side_effect_count",
+            "diseases": "treatable_disease_count",
+        }
+        field = count_fields.get(section)
+        if field is None:
+            raise ValueError(f"Unknown compound section: {section}")
+        setattr(self.summary, field, count)
 
 
 class LiteratureRetrievalState(BaseModel):

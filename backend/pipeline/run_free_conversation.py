@@ -42,6 +42,7 @@ def _get_session(conversation_id: str, user_id: str | None = None):
 
     session = {
         "user_id": user_id,
+        "state_loaded": False,
         "state": ConversationState(
             conversation_id=conversation_id
         ),
@@ -75,6 +76,7 @@ def clear_session(conversation_id: str, user_id: str | None = None):
     session["state"] = ConversationState(
         conversation_id=conversation_id
     )
+    session["state_loaded"] = True
     return session
 
 

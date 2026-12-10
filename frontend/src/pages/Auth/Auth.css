@@ -9,7 +9,7 @@
 }
 
 .auth-card {
-  width: min(100%, 430px);
+  width: min(100%, 400px);
   padding: 38px;
   border: 1px solid #e3e8f0;
   border-radius: 18px;
@@ -17,14 +17,10 @@
   box-shadow: 0 24px 70px rgba(15, 23, 42, 0.1);
 }
 
-.auth-brand {
+.auth-welcome {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 32px;
-  color: #172554;
-  font-size: 15px;
-  font-weight: 700;
+  justify-content: start;
+  gap: 15px;
 }
 
 .auth-brand-icon {
@@ -32,7 +28,7 @@
   width: 38px;
   height: 38px;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #eaf1ff;
   color: #0649db;
 }
@@ -90,10 +86,21 @@
   font-size: 14px;
 }
 
+.auth-submit-box {
+  display: flex;
+  border: 1.6px solid black;
+  border-radius: 4px 4px 0px 0px;
+  background-color: rgb(247, 247, 247);
+}
+
 .auth-submit {
-  min-height: 46px;
+  margin: 1% 0.5% 0% 1%;
+  width: 100%;
+  min-height: 50px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 4px 4px 0px 0px;
+  border-right: 4px solid rgb(164, 164, 164);
+  border-bottom: 4px solid rgb(147, 147, 147);
   background: #0649db;
   color: #fff;
   font-size: 14px;
@@ -104,7 +111,7 @@
 
 .auth-submit:hover:not(:disabled) {
   background: #053db8;
-  transform: translateY(-1px);
+  transform: translate3d(1px, 0.5px, 0);
 }
 
 .auth-submit:disabled {

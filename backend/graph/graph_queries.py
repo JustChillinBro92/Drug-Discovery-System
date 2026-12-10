@@ -323,6 +323,177 @@ DETACH DELETE d
 # FETCH DATA FROM GRAPH
 # ========================================================
 
+GET_COMPOUND_CORE = """
+MATCH (c:Compound {
+    chembl_id: $chembl_id
+})
+OPTIONAL MATCH (c)-[:HAS_SYNONYM]->(synonym:Synonym)
+RETURN c, collect(DISTINCT synonym) AS synonyms
+"""
+
+
+GET_COMPOUND_CORE_BY_NAME = """
+MATCH (c:Compound)
+OPTIONAL MATCH (c)-[:HAS_SYNONYM]->(matched_synonym:Synonym)
+WITH c,
+    CASE
+        WHEN toLower(c[$canonical_property]) = toLower($compound_name)
+            OR toLower(c[$original_property]) = toLower($compound_name)
+            THEN 0
+        WHEN toLower(matched_synonym.molecule_synonym) = toLower($compound_name)
+            OR toLower(matched_synonym.synonyms) = toLower($compound_name)
+            THEN 1
+        ELSE 2
+    END AS match_priority
+WHERE match_priority < 2
+WITH c, match_priority
+ORDER BY match_priority
+LIMIT 1
+OPTIONAL MATCH (c)-[:HAS_SYNONYM]->(synonym:Synonym)
+RETURN c, collect(DISTINCT synonym) AS synonyms
+"""
+
+GET_COMPOUND_SECTION_COUNTS = """
+MATCH (c:Compound {chembl_id: $chembl_id})
+CALL {
+    WITH c
+    OPTIONAL MATCH (c)-[r]->(p:Protein)
+    RETURN count(DISTINCT r) AS protein_count
+}
+CALL {
+    WITH c
+    OPTIONAL MATCH (c)-[:CAN_CAUSE]->(s:SideEffect)
+    RETURN count(DISTINCT s) AS side_effect_count
+}
+CALL {
+    WITH c
+    OPTIONAL MATCH (c)-[:MAY_TREAT]->(d:Disease)
+    RETURN count(DISTINCT d) AS treatable_disease_count
+}
+RETURN protein_count, side_effect_count, treatable_disease_count
+"""
+
+
+GET_COMPOUND_PROTEINS = """
+MATCH (c:Compound {chembl_id: $chembl_id})
+CALL {
+    WITH c
+    MATCH (c)-[r]->(p:Protein)
+    WITH DISTINCT r, p
+    RETURN count(*) AS total_count
+}
+CALL {
+    WITH c
+    MATCH (c)-[r]->(p:Protein)
+    WITH DISTINCT r, p
+    WHERE $search = ""
+        OR toLower(toString(coalesce(r.target_chembl_id, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(r.target_name, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(r.organism, p.organism, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(p.protein_name, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(p.gene_symbol, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(p.uniprot_id, ""))) CONTAINS toLower($search)
+    RETURN count(*) AS total
+}
+CALL {
+    WITH c
+    MATCH (c)-[r]->(p:Protein)
+    WITH DISTINCT r, p
+    WHERE $search = ""
+        OR toLower(toString(coalesce(r.target_chembl_id, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(r.target_name, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(r.organism, p.organism, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(p.protein_name, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(p.gene_symbol, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(p.uniprot_id, ""))) CONTAINS toLower($search)
+    WITH r, p
+    ORDER BY coalesce(r.target_name, p.protein_name, ""), p.uniprot_id
+    SKIP $offset
+    LIMIT $limit
+    RETURN collect({
+        target_chembl_id: r.target_chembl_id,
+        target_name: coalesce(r.target_name, p.protein_name),
+        organism: coalesce(r.organism, p.organism),
+        component_description: r.component_description,
+        component_type: r.component_type,
+        activities_no: r.activities_no,
+        interaction_type: coalesce(r.interaction_type, type(r)),
+        accession: p.uniprot_id,
+        protein: properties(p)
+    }) AS items
+}
+RETURN total, total_count, items
+"""
+
+
+GET_COMPOUND_SIDE_EFFECTS = """
+MATCH (c:Compound {chembl_id: $chembl_id})
+CALL {
+    WITH c
+    MATCH (c)-[:CAN_CAUSE]->(s:SideEffect)
+    RETURN count(DISTINCT s) AS total_count
+}
+CALL {
+    WITH c
+    MATCH (c)-[:CAN_CAUSE]->(s:SideEffect)
+    WHERE $search = ""
+        OR toLower(toString(coalesce(s.side_effect_name, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(s.meddra_id, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(s.meddra_level, ""))) CONTAINS toLower($search)
+    WITH DISTINCT s
+    ORDER BY s.side_effect_name, s.meddra_id
+    SKIP $offset
+    LIMIT $limit
+    RETURN collect(properties(s)) AS items
+}
+CALL {
+    WITH c
+    MATCH (c)-[:CAN_CAUSE]->(s:SideEffect)
+    WHERE $search = ""
+        OR toLower(toString(coalesce(s.side_effect_name, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(s.meddra_id, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(s.meddra_level, ""))) CONTAINS toLower($search)
+    RETURN count(DISTINCT s) AS total
+}
+RETURN total, total_count, items
+"""
+
+
+GET_COMPOUND_DISEASES = """
+MATCH (c:Compound {chembl_id: $chembl_id})
+CALL {
+    WITH c
+    MATCH (c)-[:MAY_TREAT]->(d:Disease)
+    RETURN count(DISTINCT d) AS total_count
+}
+CALL {
+    WITH c
+    MATCH (c)-[:MAY_TREAT]->(d:Disease)
+    WHERE $search = ""
+        OR toLower(toString(coalesce(d.disease_name, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(d.mesh_id, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(d.mesh_concept_id, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(d.description, ""))) CONTAINS toLower($search)
+    WITH DISTINCT d
+    ORDER BY d.disease_name, d.mesh_id
+    SKIP $offset
+    LIMIT $limit
+    RETURN collect(properties(d)) AS items
+}
+CALL {
+    WITH c
+    MATCH (c)-[:MAY_TREAT]->(d:Disease)
+    WHERE $search = ""
+        OR toLower(toString(coalesce(d.disease_name, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(d.mesh_id, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(d.mesh_concept_id, ""))) CONTAINS toLower($search)
+        OR toLower(toString(coalesce(d.description, ""))) CONTAINS toLower($search)
+    RETURN count(DISTINCT d) AS total
+}
+RETURN total, total_count, items
+"""
+
+
 GET_COMPOUND_ANALYSIS = """
 MATCH (c:Compound {
     chembl_id: $chembl_id

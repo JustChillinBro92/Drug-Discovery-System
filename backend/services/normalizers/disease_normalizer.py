@@ -25,6 +25,36 @@ class DiseaseNormalizer:
             return None
         
         return rxnorm_ids[0]
+
+    def count_treatable_diseases(self, compound_name: str) -> int:
+        rxcui = self.normalize_compound(compound_name)
+        if not rxcui:
+            return 0
+
+        response = rxclass_service.get_rxclass_info(rxcui)
+        rxclass_info = (
+            response
+            .get("rxclassDrugInfoList", {})
+            .get("rxclassDrugInfo", [])
+        ) or []
+        if isinstance(rxclass_info, dict):
+            rxclass_info = [rxclass_info]
+
+        disease_ids = set()
+        for item in rxclass_info:
+            disease = item.get("rxclassMinConceptItem", {})
+            mesh_id = disease.get("classId")
+            if (
+                disease.get("classType") != "DISEASE"
+                or not mesh_id
+                or not disease.get("className")
+                or mesh_id in disease_ids
+            ):
+                continue
+            if mesh_service.get_descriptor(mesh_id).get("preferredConcept"):
+                disease_ids.add(mesh_id)
+
+        return len(disease_ids)
                 
     
     

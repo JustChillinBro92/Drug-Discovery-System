@@ -32,6 +32,7 @@ const LiteratureRetrieval = () => {
     ensureConversation,
     startNewConversation,
     clearConversationHistory,
+    refreshConversationState,
     literatureState,
     updateLiteratureState,
   } = useContext(StoreContext);
@@ -149,6 +150,7 @@ const LiteratureRetrieval = () => {
       }
 
       const result = await response.json();
+      await refreshConversationState();
       const conversationResult = result.result || {};
       const assistantMessage = {
         role: "assistant",
@@ -443,7 +445,7 @@ const LiteratureRetrieval = () => {
               }
             >
               <Trash2 size={15} />
-              {isClearing ? "Clearing..." : "Clear chat"}
+              {isClearing ? "Clearing..." : "Clear Session"}
             </button>
           </div>
         </div>

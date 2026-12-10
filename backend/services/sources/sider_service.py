@@ -53,6 +53,28 @@ class SIDERService:
                 
         return side_effects
 
+    def count_side_effects(self, pubchem_cids: list[str]) -> int:
+        if not pubchem_cids:
+            return 0
+
+        sider_ids = {
+            f"CID{int(pubchem_cid):09d}"
+            for pubchem_cid in pubchem_cids
+        }
+        meddra_ids = set()
+
+        with self.file_path.open("r", encoding="utf-8") as file:
+            reader = csv.reader(file, delimiter="\t")
+            for row in reader:
+                if (
+                    len(row) >= 6
+                    and row[1] in sider_ids
+                    and row[3] == "PT"
+                ):
+                    meddra_ids.add(row[4])
+
+        return len(meddra_ids)
+
     
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 SIDER_FILE = (

@@ -33,17 +33,18 @@ class StateResolver:
         return entity_state
 
     @staticmethod
-    def update_entity_state(
-        entity_state,
-        analysis,
-        proteins,
-        side_effects,
-        diseases
-    ):
-        entity_state.update_compound(analysis)
-        entity_state.update_proteins(proteins)
-        entity_state.update_side_effects(side_effects)
-        entity_state.update_treatable_diseases(diseases)
+    def update_section_count(state, chembl_id, section, count):
+        entity_state = next(
+            (
+                item for item in state.analyzed_compounds
+                if item.compound_details.compound.chembl_id == chembl_id
+            ),
+            None
+        )
+        if entity_state is None:
+            raise ValueError("Compound is not part of this conversation.")
+        entity_state.update_section_count(section, count)
+        return entity_state
 
 
     def run_report_generation(self, request, state):

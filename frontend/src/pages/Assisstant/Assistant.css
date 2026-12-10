@@ -79,6 +79,11 @@
   margin: 0 auto;
 }
 
+.assistant-workspace.compound-card {
+  min-height: 280px;
+  flex: 1 0 auto;
+}
+
 .assistant-empty-state {
   display: flex;
   align-items: center;

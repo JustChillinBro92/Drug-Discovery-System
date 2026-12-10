@@ -71,6 +71,7 @@ class PipelineOrchestrator:
             "fetch_from_conversation_state": state_resolver.run_fetch_from_conversation_state,
             "view_conversation_state": state_resolver.run_view_conversation_state
         }
+        self._molecular_resolver = molecular_resolver
 
     @property
     def resolvers(self):
@@ -93,3 +94,21 @@ class PipelineOrchestrator:
             raise ValueError(f"Unsupported mode: {request.mode}")
         
         return resolver(request, state, **kwargs)
+
+    def get_compound_section(
+        self,
+        state: ConversationState,
+        chembl_id: str,
+        section: str,
+        search: str,
+        limit: int,
+        offset: int
+    ):
+        return self._molecular_resolver.get_compound_section(
+            state=state,
+            chembl_id=chembl_id,
+            section=section,
+            search=search,
+            limit=limit,
+            offset=offset
+        )

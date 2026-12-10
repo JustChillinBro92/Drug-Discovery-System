@@ -8,7 +8,7 @@ class MolecularResolver:
         self.graph_resolver = graph_resolver
 
     def run_molecule_analysis(self, request, state):
-        compound, analysis = self._analyze_compound(
+        _, analysis = self._analyze_compound(
             request.query,
             state
         )
@@ -83,29 +83,40 @@ class MolecularResolver:
 
 
     def _analyze_compound(self, compound_text, state):
-        graph_analysis = self.graph_resolver.get_analysis_by_name(compound_text)
+        graph_analysis = self.graph_resolver.get_core_analysis_by_name(
+            compound_text
+        )
         if graph_analysis:
-            return self._store_graph_analysis(graph_analysis, state)
+            return self._store_core_analysis(graph_analysis, state)
 
         compound = self.dependencies.compound_normalizer.normalize(
             compound_text
         )
-        self.graph_resolver.add_compound_synonyms(compound)
-        return compound, self._analyze_normalized_compound(
+        graph_analysis = self.graph_resolver.get_core_analysis_by_compound(
+            compound
+        )
+        if graph_analysis:
+            return self._store_core_analysis(graph_analysis, state)
+
+        properties = self.dependencies.rdkit_service.analyze_properties(compound)
+        analysis, _ = self.state_resolver.store_analysis(
             compound,
+            properties,
             state
         )
+        self.graph_resolver.add_compound(analysis)
+        self.graph_resolver.add_compound_synonyms(compound)
+        entity_state = self.state_resolver.get_entity_state(
+            state,
+            compound.canonical_name,
+            analysis
+        )
+        self._initialize_section_counts(compound, entity_state)
+        return compound, self._build_core_response_data(compound, properties)
 
 
-    def _analyze_normalized_compound(self, compound, state):
-        graph_analysis = self.graph_resolver.get_analysis_by_compound(compound)
-        if graph_analysis:
-            return self._store_graph_analysis(graph_analysis, state)
-        return self._analyze_from_sources(compound, state)
-
-
-    def _store_graph_analysis(self, graph_analysis, state):
-        compound, properties, proteins, side_effects, diseases = graph_analysis
+    def _store_core_analysis(self, graph_analysis, state):
+        compound, properties = graph_analysis
         analysis, _ = self.state_resolver.store_analysis(
             compound,
             properties,
@@ -116,115 +127,163 @@ class MolecularResolver:
             compound.canonical_name,
             analysis
         )
-        self.state_resolver.update_entity_state(
-            entity_state,
-            analysis,
-            proteins,
-            side_effects,
-            diseases
-        )
-        return compound, self._build_response_data(
-            compound,
-            properties,
-            proteins,
-            side_effects,
-            diseases
-        )
+        self._initialize_section_counts(compound, entity_state)
+        return compound, self._build_core_response_data(compound, properties)
 
-
-    def _analyze_from_sources(self, compound, state):
-        properties = self.dependencies.rdkit_service.analyze_properties(compound)
-        analysis, is_new = self.state_resolver.store_analysis(
-            compound,
-            properties,
-            state
-        )
-        if is_new:
-            self.graph_resolver.add_compound(analysis)
-        self.graph_resolver.add_compound_synonyms(compound)
-
-        proteins = []
-        targets = self.dependencies.target_analyzer.get_protein_targets_for_molecule(
+    def _initialize_section_counts(self, compound, entity_state):
+        graph_counts = self.dependencies.graph_service.get_compound_section_counts(
             compound.chembl_id
         )
-        for target in targets:
-            protein_details = self.dependencies.uniprot_service.get_protein(
-                target["accession"]
-            )
-            protein = self.dependencies.protein_normalizer.normalize(
-                protein_details,
-                target["organism"]
-            )
-            self.graph_resolver.add_protein_interaction(
-                compound,
-                protein,
-                target
-            )
-            proteins.append({
-                "target_chembl_id": target["target_chembl_id"],
-                "target_name": target["target_name"],
-                "organism": target["organism"],
-                "accession": target["accession"],
-                "component_description": target["component_description"],
-                "component_type": target["component_type"],
-                "interaction_type": target["interaction_type"],
-                "activities_no": len(target["activities"]),
-                "protein": protein.model_dump()
-            })
+        summary_fields = {
+            "proteins": "protein_count",
+            "side_effects": "side_effect_count",
+            "diseases": "treatable_disease_count",
+        }
 
-        unichem_compound = self.dependencies.unichem_normalizer.normalize(
-            compound.chembl_id
-        )
-        side_effects = self.dependencies.sider_service.get_side_effects(
-            unichem_compound.get("pubchem_cids")
-        )
-        for side_effect in side_effects:
-            self.graph_resolver.add_side_effect_relationship(
-                compound, side_effect
+        for section, summary_field in summary_fields.items():
+            graph_count = graph_counts[section]
+            if graph_count > 0:
+                entity_state.update_section_count(section, graph_count)
+                entity_state.mark_section_loaded(section)
+            elif getattr(entity_state.summary, summary_field) is None:
+                entity_state.update_section_count(
+                    section,
+                    self._count_section_from_sources(compound, section)
+                )
+
+
+    def _count_section_from_sources(self, compound, section):
+        if section == "proteins":
+            return len(
+                self.dependencies.target_analyzer.get_protein_targets_for_molecule(
+                    compound.chembl_id
+                )
             )
 
-        rxcui = self.dependencies.disease_normalizer.normalize_compound(
-            compound.canonical_name
-        )
-        diseases = self.dependencies.disease_normalizer.normalize_disease(rxcui)
-        for disease in diseases:
-            self.graph_resolver.add_disease_relationship(
-                compound, disease
+        if section == "side_effects":
+            pubchem_cids = self.dependencies.unichem_normalizer.get_pubchem_cids(
+                compound.chembl_id
+            )
+            return self.dependencies.sider_service.count_side_effects(
+                pubchem_cids
             )
 
-        entity_state = self.state_resolver.get_entity_state(
-            state,
-            compound.canonical_name,
-            analysis
-        )
-        self.state_resolver.update_entity_state(
-            entity_state,
-            analysis,
-            proteins,
-            side_effects,
-            diseases
-        )
+        if section == "diseases":
+            return self.dependencies.disease_normalizer.count_treatable_diseases(
+                compound.canonical_name
+            )
 
-        return self._build_response_data(
-            compound, properties, proteins, side_effects, diseases
-        )
+        raise ValueError(f"Unknown compound section: {section}")
 
 
-    def _build_response_data(
+    def get_compound_section(
         self,
-        compound,
-        properties,
-        proteins,
-        side_effects,
-        diseases
+        state,
+        chembl_id,
+        section,
+        search,
+        limit,
+        offset
     ):
+        entity_state = next(
+            (
+                item for item in state.analyzed_compounds
+                if item.compound_details.compound.chembl_id == chembl_id
+            ),
+            None
+        )
+        if entity_state is None:
+            raise ValueError("Compound is not part of this conversation.")
+
+        result = self.dependencies.graph_service.get_compound_section(
+            chembl_id=chembl_id,
+            section=section,
+            search=search,
+            limit=limit,
+            offset=offset
+        )
+        if section not in entity_state.loaded_sections:
+            if result["total_count"] == 0:
+                self._load_section_from_sources(
+                    entity_state.compound_details.compound,
+                    section
+                )
+                result = self.dependencies.graph_service.get_compound_section(
+                    chembl_id=chembl_id,
+                    section=section,
+                    search=search,
+                    limit=limit,
+                    offset=offset
+                )
+            entity_state.mark_section_loaded(section)
+
+        self.state_resolver.update_section_count(
+            state,
+            chembl_id,
+            section,
+            result["total_count"]
+        )
+        return result
+
+
+    def _load_section_from_sources(self, compound, section):
+        if section == "proteins":
+            targets = self.dependencies.target_analyzer.get_protein_targets_for_molecule(
+                compound.chembl_id
+            )
+            for target in targets:
+                protein_details = self.dependencies.uniprot_service.get_protein(
+                    target["accession"]
+                )
+                protein = self.dependencies.protein_normalizer.normalize(
+                    protein_details,
+                    target["organism"]
+                )
+                self.graph_resolver.add_protein_interaction(
+                    compound,
+                    protein,
+                    target
+                )
+            return
+
+        if section == "side_effects":
+            unichem_compound = self.dependencies.unichem_normalizer.normalize(
+                compound.chembl_id
+            )
+            side_effects = self.dependencies.sider_service.get_side_effects(
+                unichem_compound.get("pubchem_cids") or []
+            )
+            for side_effect in side_effects:
+                self.graph_resolver.add_side_effect_relationship(
+                    compound,
+                    side_effect
+                )
+            return
+
+        if section == "diseases":
+            rxcui = self.dependencies.disease_normalizer.normalize_compound(
+                compound.canonical_name
+            )
+            diseases = (
+                self.dependencies.disease_normalizer.normalize_disease(rxcui)
+                if rxcui
+                else []
+            )
+            for disease in diseases:
+                self.graph_resolver.add_disease_relationship(
+                    compound,
+                    disease
+                )
+            return
+
+        raise ValueError(f"Unknown compound section: {section}")
+
+
+    def _build_core_response_data(self, compound, properties):
         return {
             "compound": compound.model_dump(),
             "properties": properties.model_dump(exclude={"lipinski"}),
             "drug_likeness": self._build_drug_likeness(properties),
-            "proteins": proteins,
-            "side_effects": side_effects,
-            "diseases": diseases
         }
 
 

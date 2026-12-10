@@ -47,14 +47,12 @@ const Auth = () => {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <div className="auth-brand">
+        <h1 className="auth-welcome">
           <span className="auth-brand-icon">
             <FlaskConical size={22} />
           </span>
-          <span>Drug Discovery AI</span>
-        </div>
-
-        <h1>{isSigningUp ? "Create your account" : "Welcome back"}</h1>
+          {isSigningUp ? "Create your account" : "Welcome back"}
+        </h1>
         <p className="auth-description">
           {isSigningUp
             ? "Create an account to save your research activity."
@@ -88,7 +86,9 @@ const Auth = () => {
                   <LockKeyhole size={17} aria-hidden="true" />
                   <input
                     type="password"
-                    autoComplete={isSigningUp ? "new-password" : "current-password"}
+                    autoComplete={
+                      isSigningUp ? "new-password" : "current-password"
+                    }
                     minLength={8}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
@@ -108,17 +108,19 @@ const Auth = () => {
                 </div>
               )}
 
-              <button
-                className="auth-submit"
-                type="submit"
-                disabled={isSubmitting}
-              >
-                {isSubmitting
-                  ? "Please wait..."
-                  : isSigningUp
-                    ? "Create account"
-                    : "Sign in"}
-              </button>
+              <div className="auth-submit-box">
+                <button
+                  className="auth-submit"
+                  type="submit"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting
+                    ? "Please wait..."
+                    : isSigningUp
+                      ? "Create account"
+                      : "Sign in"}
+                </button>
+              </div>
             </form>
 
             <p className="auth-switch">

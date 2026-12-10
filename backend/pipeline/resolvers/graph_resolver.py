@@ -11,11 +11,11 @@ class GraphResolver:
     def __init__(self, dependencies):
         self.dependencies = dependencies
 
-    def get_analysis_by_name(self, compound_text):
-        graph_data = self.dependencies.graph_service.get_compound_analysis_by_name(
+    def get_core_analysis_by_name(self, compound_text):
+        graph_data = self.dependencies.graph_service.get_compound_core_by_name(
             compound_text
         )
-        if not self.has_complete_analysis(graph_data):
+        if not self.has_complete_graph_analysis(graph_data):
             return None
 
         compound = CompoundEntity(
@@ -24,19 +24,19 @@ class GraphResolver:
                 "original_text": compound_text,
             }
         )
-        return self.get_analysis(compound, graph_data)
+        return self.get_core_analysis(compound, graph_data)
 
 
-    def get_analysis_by_compound(self, compound):
-        graph_data = self.dependencies.graph_service.get_compound_analysis(
+    def get_core_analysis_by_compound(self, compound):
+        graph_data = self.dependencies.graph_service.get_compound_core(
             compound.chembl_id
         )
-        if not self.has_complete_analysis(graph_data):
+        if not self.has_complete_graph_analysis(graph_data):
             return None
-        return self.get_analysis(compound, graph_data)
+        return self.get_core_analysis(compound, graph_data)
 
 
-    def get_analysis(self, normalized_compound, graph_data):
+    def get_core_analysis(self, normalized_compound, graph_data):
         graph_compound = self.graph_entity_properties(graph_data["c"])
         compound = CompoundEntity(**{
             **normalized_compound.model_dump(),
@@ -71,6 +71,39 @@ class GraphResolver:
             fraction_csp3=graph_compound["fraction_csp3"],
             qed=graph_compound["qed"],
             lipinski=lipinski
+        )
+        return compound, properties
+
+
+    def get_analysis_by_name(self, compound_text):
+        graph_data = self.dependencies.graph_service.get_compound_analysis_by_name(
+            compound_text
+        )
+        if not self.has_complete_analysis(graph_data):
+            return None
+
+        compound = CompoundEntity(
+            **{
+                **self.graph_entity_properties(graph_data["c"]),
+                "original_text": compound_text,
+            }
+        )
+        return self.get_analysis(compound, graph_data)
+
+
+    def get_analysis_by_compound(self, compound):
+        graph_data = self.dependencies.graph_service.get_compound_analysis(
+            compound.chembl_id
+        )
+        if not self.has_complete_analysis(graph_data):
+            return None
+        return self.get_analysis(compound, graph_data)
+
+
+    def get_analysis(self, normalized_compound, graph_data):
+        compound, properties = self.get_core_analysis(
+            normalized_compound,
+            graph_data
         )
         proteins = []
         for graph_protein in graph_data.get("proteins", []):
@@ -124,10 +157,10 @@ class GraphResolver:
         self.dependencies.graph_service.add_compound_protein_interaction(
             compound,
             protein,
-            target["interaction_type"],
+            target.get("interaction_type"),
             target_metadata={
                 **target,
-                "activities_no": len(target["activities"])
+                "activities_no": len(target.get("activities", []))
             }
         )
 

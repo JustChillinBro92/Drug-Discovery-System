@@ -194,6 +194,18 @@
   width: 200px;
 }
 
+.sessionbar .navigations-container .navigations ul li.session-empty {
+  color: rgba(71, 71, 71, 0.6);
+  font-size: 13px;
+  cursor: default;
+}
+
+.sessionbar .session-state-error {
+  padding: 8px 10px;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
 .sessionbar .navigations-container .navigations ul li .summary {
   display: flex;
   justify-content: start;
@@ -303,6 +315,14 @@
   border-top-left-radius: 0px;
   border-bottom-left-radius: 0px;
   font-weight: 600;
+}
+
+.sessionbar .navigations-container .navigations ul li.session-empty:hover {
+  border-left: 0;
+  border-top-left-radius: 4px;
+  color: rgba(71, 71, 71, 0.6);
+  background: transparent;
+  font-weight: 400;
 }
 
 .sessionbar .title-container .panel-close:hover {

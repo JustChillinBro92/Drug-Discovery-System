@@ -77,6 +77,82 @@ class GraphService:
         return records[0] if records else None
 
 
+    def get_compound_core(self, chembl_id: str):
+        records = self.client.execute_query(
+            graph_queries.GET_COMPOUND_CORE,
+            {"chembl_id": chembl_id}
+        )
+        return records[0] if records else None
+
+
+    def get_compound_core_by_name(self, compound_name: str):
+        records = self.client.execute_query(
+            graph_queries.GET_COMPOUND_CORE_BY_NAME,
+            self._compound_analysis_parameters(
+                compound_name=compound_name
+            )
+        )
+        return records[0] if records else None
+
+
+    def get_compound_section_counts(self, chembl_id: str):
+        records = self.client.execute_query(
+            graph_queries.GET_COMPOUND_SECTION_COUNTS,
+            {"chembl_id": chembl_id}
+        )
+        if not records:
+            return {
+                "proteins": 0,
+                "side_effects": 0,
+                "diseases": 0,
+            }
+        record = records[0]
+        return {
+            "proteins": record.get("protein_count", 0),
+            "side_effects": record.get("side_effect_count", 0),
+            "diseases": record.get("treatable_disease_count", 0),
+        }
+
+
+    def get_compound_section(
+        self,
+        chembl_id: str,
+        section: str,
+        search: str,
+        limit: int,
+        offset: int
+    ):
+        queries = {
+            "proteins": graph_queries.GET_COMPOUND_PROTEINS,
+            "side_effects": graph_queries.GET_COMPOUND_SIDE_EFFECTS,
+            "diseases": graph_queries.GET_COMPOUND_DISEASES,
+        }
+        query = queries.get(section)
+        if query is None:
+            raise ValueError(f"Unknown compound section: {section}")
+
+        records = self.client.execute_query(
+            query,
+            {
+                "chembl_id": chembl_id,
+                "search": search.strip(),
+                "limit": limit,
+                "offset": offset,
+            }
+        )
+        if not records:
+            return {"items": [], "total": 0, "total_count": 0}
+        record = records[0]
+        return {
+            "items": record.get("items") or [],
+            "total": record.get("total") or 0,
+            "total_count": record.get(
+                "total_count",
+                record.get("total", 0)
+            ) or 0,
+        }
+
+
     @staticmethod
     def _compound_analysis_parameters(**values):
         return {
