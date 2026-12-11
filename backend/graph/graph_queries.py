@@ -355,18 +355,15 @@ RETURN c, collect(DISTINCT synonym) AS synonyms
 
 GET_COMPOUND_SECTION_COUNTS = """
 MATCH (c:Compound {chembl_id: $chembl_id})
-CALL {
-    WITH c
+CALL (c) {
     OPTIONAL MATCH (c)-[r]->(p:Protein)
     RETURN count(DISTINCT r) AS protein_count
 }
-CALL {
-    WITH c
+CALL (c) {
     OPTIONAL MATCH (c)-[:CAN_CAUSE]->(s:SideEffect)
     RETURN count(DISTINCT s) AS side_effect_count
 }
-CALL {
-    WITH c
+CALL (c) {
     OPTIONAL MATCH (c)-[:MAY_TREAT]->(d:Disease)
     RETURN count(DISTINCT d) AS treatable_disease_count
 }
@@ -376,14 +373,12 @@ RETURN protein_count, side_effect_count, treatable_disease_count
 
 GET_COMPOUND_PROTEINS = """
 MATCH (c:Compound {chembl_id: $chembl_id})
-CALL {
-    WITH c
+CALL (c) {
     MATCH (c)-[r]->(p:Protein)
     WITH DISTINCT r, p
     RETURN count(*) AS total_count
 }
-CALL {
-    WITH c
+CALL (c) {
     MATCH (c)-[r]->(p:Protein)
     WITH DISTINCT r, p
     WHERE $search = ""
@@ -395,8 +390,7 @@ CALL {
         OR toLower(toString(coalesce(p.uniprot_id, ""))) CONTAINS toLower($search)
     RETURN count(*) AS total
 }
-CALL {
-    WITH c
+CALL (c) {
     MATCH (c)-[r]->(p:Protein)
     WITH DISTINCT r, p
     WHERE $search = ""
@@ -428,13 +422,11 @@ RETURN total, total_count, items
 
 GET_COMPOUND_SIDE_EFFECTS = """
 MATCH (c:Compound {chembl_id: $chembl_id})
-CALL {
-    WITH c
+CALL (c) {
     MATCH (c)-[:CAN_CAUSE]->(s:SideEffect)
     RETURN count(DISTINCT s) AS total_count
 }
-CALL {
-    WITH c
+CALL (c) {
     MATCH (c)-[:CAN_CAUSE]->(s:SideEffect)
     WHERE $search = ""
         OR toLower(toString(coalesce(s.side_effect_name, ""))) CONTAINS toLower($search)
@@ -446,8 +438,7 @@ CALL {
     LIMIT $limit
     RETURN collect(properties(s)) AS items
 }
-CALL {
-    WITH c
+CALL (c) {
     MATCH (c)-[:CAN_CAUSE]->(s:SideEffect)
     WHERE $search = ""
         OR toLower(toString(coalesce(s.side_effect_name, ""))) CONTAINS toLower($search)
@@ -461,13 +452,11 @@ RETURN total, total_count, items
 
 GET_COMPOUND_DISEASES = """
 MATCH (c:Compound {chembl_id: $chembl_id})
-CALL {
-    WITH c
+CALL (c) {
     MATCH (c)-[:MAY_TREAT]->(d:Disease)
     RETURN count(DISTINCT d) AS total_count
 }
-CALL {
-    WITH c
+CALL (c) {
     MATCH (c)-[:MAY_TREAT]->(d:Disease)
     WHERE $search = ""
         OR toLower(toString(coalesce(d.disease_name, ""))) CONTAINS toLower($search)
@@ -480,8 +469,7 @@ CALL {
     LIMIT $limit
     RETURN collect(properties(d)) AS items
 }
-CALL {
-    WITH c
+CALL (c) {
     MATCH (c)-[:MAY_TREAT]->(d:Disease)
     WHERE $search = ""
         OR toLower(toString(coalesce(d.disease_name, ""))) CONTAINS toLower($search)

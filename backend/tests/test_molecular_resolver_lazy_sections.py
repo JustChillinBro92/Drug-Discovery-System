@@ -149,6 +149,35 @@ class MolecularResolverLazySectionTests(unittest.TestCase):
             0,
         )
 
+    def test_similarity_response_includes_drug_likeness(self):
+        drug_likeness = {
+            "lipinski": {
+                "overall": {
+                    "pass": True,
+                    "violations": 0,
+                }
+            }
+        }
+        self.resolver._analyze_compound = Mock(
+            return_value=(
+                self.compound,
+                {
+                    "properties": {"molecular_weight": 30},
+                    "drug_likeness": drug_likeness,
+                },
+            )
+        )
+        self.dependencies.similarity_search_service = Mock()
+        self.dependencies.similarity_search_service.search_similar_compounds.return_value = []
+        request = SimpleNamespace(
+            query="Example",
+            mode="similar_compound_search",
+        )
+
+        response = self.resolver.run_similarity_search(request, self.state)
+
+        self.assertEqual(response.data["drug_likeness"], drug_likeness)
+
 
 if __name__ == "__main__":
     unittest.main()

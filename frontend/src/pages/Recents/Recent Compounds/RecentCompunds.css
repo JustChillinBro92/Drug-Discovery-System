@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-height: 100%;
   padding: 14px;
 }
 
@@ -169,6 +170,20 @@
   padding: 0;
 }
 
+.recent-compounds-card.recent-compounds-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.recent-compounds-card.recent-compounds-loading {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .compounds-heading {
   display: flex;
   align-items: center;
@@ -298,6 +313,106 @@
       transparent 80%
     ),
     #ffffff;
+}
+
+.recent-empty-state {
+  width: 100%;
+  margin: 0;
+  padding: 28px 16px;
+  color: #526b8d;
+  text-align: center;
+}
+
+.recent-compounds .recent-loading-state {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 28px 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #fff;
+  color: #526b8d;
+  text-align: center;
+}
+
+.recent-compounds .compound-empty-state {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-height: 280px;
+  padding: 48px 24px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid #c7d8e9;
+  border-radius: 9px;
+  color: #526b8d;
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      rgba(6, 73, 219, 0.09) 0%,
+      transparent 68%
+    ),
+    #fff;
+  box-shadow: 0 5px 12px rgba(15, 23, 42, 0.06);
+  text-align: center;
+}
+
+.recent-compounds-card > .compound-empty-state {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.recent-compounds .empty-state-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+}
+
+.recent-compounds .compound-empty-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  margin-bottom: 4px;
+  border: 1px solid rgba(6, 73, 219, 0.12);
+  border-radius: 10px;
+  color: #0649db;
+  background: rgba(6, 73, 219, 0.052);
+}
+
+.recent-compounds .compound-empty-eyebrow {
+  color: #0649db;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+
+.recent-compounds .compound-empty-state h2,
+.recent-compounds .compound-empty-state p {
+  margin: 0;
+}
+
+.recent-compounds .compound-empty-state h2 {
+  color: #0f172a;
+  font-size: 21px;
+  font-weight: 600;
+}
+
+.recent-compounds .compound-empty-state p {
+  max-width: 440px;
+  color: #526b8d;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .list-item {

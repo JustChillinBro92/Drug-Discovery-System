@@ -77,6 +77,7 @@ class MolecularResolver:
             data={
                 "compound": query_compound.model_dump(),
                 "properties": query_analysis["properties"],
+                "drug_likeness": query_analysis["drug_likeness"],
                 "similarity_results": results
             }
         )

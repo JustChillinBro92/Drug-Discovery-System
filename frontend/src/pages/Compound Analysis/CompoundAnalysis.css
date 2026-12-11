@@ -2,7 +2,7 @@
   display: flex;
   justify-content: start;
   flex-direction: column;
-  gap: 40px;
+  gap: 20px;
   min-height: 100%;
   padding: 14px;
 }
@@ -210,6 +210,26 @@
 .analyzed-compounds-list {
   gap: 8px;
   overflow-x: auto;
+}
+
+.queue-empty-state {
+  display: flex;
+  align-items: center;
+  flex: 1 0 100%;
+  gap: 10px;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px dashed #c7d8e9;
+  border-radius: 5px;
+  color: #60718f;
+  background: linear-gradient(110deg, #f7faff, #fff 80%);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.queue-empty-state svg {
+  flex: 0 0 auto;
+  color: #2e5bff;
 }
 
 .analyzed-compounds-list .queue-item {

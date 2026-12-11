@@ -205,6 +205,8 @@ class GraphResolver:
             "lipinski_logp_pass", "lipinski_hbd_pass", "lipinski_hba_pass",
             "lipinski_overall_pass", "lipinski_violations"
         }
+        if not graph_data:
+            return False
         return required_fields.issubset(graph_data.get("c", {}))
 
     @staticmethod

@@ -4,37 +4,21 @@ import Compound from "../Compound/Compound";
 
 import "./Similarity.css";
 
-import { compound_data, data } from "../../assets/data";
-
 const Similarity = ({ 
-  reference_compound, 
-  reference_compound_properties,
-  similarity_results 
+  reference_compound_details,
+  analyzed_compounds,
+  similarity_results,
 }) => {
-  const compounds = data.state.analyzed_compounds;
-
-  const getCompoundDetails = (chembl_id) => {
-    const match = compounds.find(
-      (c) => c.compound_details.compound.chembl_id === chembl_id,
-    );
-    return match?.compound_details;
-  };
+  const compoundsById = new Map(
+    analyzed_compounds.map((entity) => [
+      entity.compound_details.compound.chembl_id,
+      entity.compound_details,
+    ]),
+  );
 
   return (
     <main className="similarity-results">
-      <Compound
-        compound_details={{
-          compound: reference_compound, 
-          properties: reference_compound_properties,
-          ...(reference_compound.chembl_id === compound_data.compound.chembl_id
-            ? {
-                proteins: compound_data.proteins,
-                side_effects: compound_data.side_effects,
-                diseases: compound_data.diseases,
-              }
-            : {}),
-        }}
-      />
+      <Compound compound_details={reference_compound_details} />
 
       <header className="title-container">
         <div className="icon">
@@ -48,10 +32,10 @@ const Similarity = ({
               <span>
                 <p>Pairwise calculations relative to query:</p>
                 <p className="compound">
-                  {reference_compound.canonical_name}
+                  {reference_compound_details.compound.canonical_name}
                 </p>
                 <p className="compound">
-                  ({reference_compound.chembl_id})
+                  ({reference_compound_details.compound.chembl_id})
                 </p>
               </span>
             </div>
@@ -92,25 +76,27 @@ const Similarity = ({
         </div>
 
         <div className="list">
-          {similarity_results.map((c) => {
-            const compound_details = getCompoundDetails(c.chembl_id);
-
-            const compound = compound_details.compound;
-            const synonyms = compound.synonyms ?? [];
-            const properties = compound_details.properties;
-
-            const score = c.similarity_score.toFixed(2);
+          {similarity_results.map((result, index) => {
+            const compound_details = compoundsById.get(result.chembl_id);
+            const compound = compound_details?.compound;
+            const synonyms = compound?.synonyms ?? [];
+            const properties = compound_details?.properties;
+            const score = result.similarity_score;
+            const scoreLabel = score.toFixed(2);
 
             return (
-              <div className="list-item" key={compound.chembl_id}>
+              <div
+                className="list-item"
+                key={`${result.chembl_id}-${index}`}
+              >
                 <div className="item">
-                  <h5>{compound.canonical_name}</h5>
-                  {synonyms.map((s, index) => {
+                  <h5>{compound?.canonical_name ?? result.compound_name}</h5>
+                  {synonyms?.map((s, synonymIndex) => {
                     return (
                       <h3 key={s.syn_type}>
                         <p style={{ width: "fit-content" }}>{s.syn_type}: </p>
                         <p>{s.molecule_synonym}</p>
-                        {index !== synonyms.length - 1 && (
+                        {synonymIndex !== synonyms.length - 1 && (
                           <p className="dot">.</p>
                         )}
                       </h3>
@@ -120,7 +106,7 @@ const Similarity = ({
 
                 <div className="item">
                   <div className="score">
-                    <h3>{score}</h3>
+                    <h3>{scoreLabel}</h3>
                     <div className="score-bar">
                       <div
                         className="bar-fill"
@@ -151,28 +137,32 @@ const Similarity = ({
                 </div>
 
                 <div className="item">
-                  <h5>{compound.chembl_id}</h5>
+                  <h5>{result.chembl_id}</h5>
                 </div>
 
                 <div className="item">
-                  <h3>{compound.molecular_formula}</h3>
+                  <h3>{compound?.molecular_formula ?? "—"}</h3>
                 </div>
 
                 <div className="item">
-                  <h3>{properties.molecular_weight.toFixed(2)} Da</h3>
+                  <h3>
+                    {properties?.molecular_weight?.toFixed(2) ?? "—"} Da
+                  </h3>
                 </div>
 
                 <div className="item">
-                  {properties.lipinski.overall_pass ? (
+                  {properties?.lipinski?.overall_pass ? (
                     <span className="pass">
                       <i className="legend-dot compliant-dot" />
                       <p>Pass</p>
                     </span>
-                  ) : (
+                  ) : properties?.lipinski ? (
                     <span className="fail">
                       <i className="legend-dot flagged-dot" />
                       <p>Fail</p>
                     </span>
+                  ) : (
+                    <span>—</span>
                   )}
                 </div>
 

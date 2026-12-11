@@ -74,7 +74,11 @@ const CompoundDataField = ({ label, value, previewLength = 150 }) => {
         }}
         role={canCollapse ? "button" : undefined}
         tabIndex={canCollapse ? 0 : undefined}
-        aria-label={canCollapse ? `${expanded ? "Collapse" : "Expand"} ${label}` : undefined}
+        aria-label={
+          canCollapse
+            ? `${expanded ? "Collapse" : "Expand"} ${label}`
+            : undefined
+        }
         aria-expanded={canCollapse ? expanded : undefined}
       >
         <strong>
@@ -83,12 +87,11 @@ const CompoundDataField = ({ label, value, previewLength = 150 }) => {
             : formattedValue}
         </strong>
         {canCollapse && (
-          <span className={`compound-data-toggle${expanded ? " expanded" : ""}`} aria-hidden="true">
-            {expanded ? (
-              <ChevronUp size={16} />
-            ) : (
-              <ChevronDown size={16} />
-            )}
+          <span
+            className={`compound-data-toggle${expanded ? " expanded" : ""}`}
+            aria-hidden="true"
+          >
+            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </span>
         )}
       </div>
@@ -115,13 +118,6 @@ const useCompoundSection = (
   fetchCompoundSection,
   fallbackItems,
 ) => {
-  const usingFallback =
-    Array.isArray(fallbackItems) && fallbackItems.length > 0;
-  const visibleFallbackItems = usingFallback
-    ? fallbackItems.filter((item) =>
-        JSON.stringify(item).toLowerCase().includes(search.trim().toLowerCase()),
-      )
-    : [];
   const [search, setSearch] = useState("");
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -131,38 +127,53 @@ const useCompoundSection = (
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [loadedKey, setLoadedKey] = useState("");
+
   const queryKey = `${chemblId}:${search.trim().toLowerCase()}`;
+
+  const usingFallback =
+    Array.isArray(fallbackItems) && fallbackItems.length > 0;
+
+  const visibleFallbackItems = usingFallback
+    ? fallbackItems.filter((item) =>
+        JSON.stringify(item)
+          .toLowerCase()
+          .includes(search.trim().toLowerCase()),
+      )
+    : [];
 
   useEffect(() => {
     if (!expanded || usingFallback) return undefined;
 
     let active = true;
-    const timer = window.setTimeout(() => {
-      setLoading(true);
-      setError("");
-      fetchCompoundSection({
-        chemblId,
-        section,
-        search,
-        limit: sectionPageSize,
-        offset,
-      })
-        .then((result) => {
-          if (!active) return;
-          setItems((current) =>
-            offset === 0 ? result.items : [...current, ...result.items],
-          );
-          setTotal(result.total);
-          setTotalCount(result.total_count);
-          setLoadedKey(queryKey);
+    const timer = window.setTimeout(
+      () => {
+        setLoading(true);
+        setError("");
+        fetchCompoundSection({
+          chemblId,
+          section,
+          search,
+          limit: sectionPageSize,
+          offset,
         })
-        .catch((requestError) => {
-          if (active) setError(requestError.message);
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    }, search.trim() ? 250 : 0);
+          .then((result) => {
+            if (!active) return;
+            setItems((current) =>
+              offset === 0 ? result.items : [...current, ...result.items],
+            );
+            setTotal(result.total);
+            setTotalCount(result.total_count);
+            setLoadedKey(queryKey);
+          })
+          .catch((requestError) => {
+            if (active) setError(requestError.message);
+          })
+          .finally(() => {
+            if (active) setLoading(false);
+          });
+      },
+      search.trim() ? 250 : 0,
+    );
 
     return () => {
       active = false;
@@ -195,7 +206,11 @@ const useCompoundSection = (
   return {
     search,
     setSearch: setSearchTerm,
-    items: usingFallback ? visibleFallbackItems : hasCurrentResults ? items : [],
+    items: usingFallback
+      ? visibleFallbackItems
+      : hasCurrentResults
+        ? items
+        : [],
     total: usingFallback
       ? visibleFallbackItems.length
       : hasCurrentResults
@@ -501,7 +516,11 @@ const Compound = ({
 
           <div className="details">
             <div className="items">
-              <h3>MOLECUALR<br />WEIGHT</h3>
+              <h3>
+                MOLECUALR
+                <br />
+                WEIGHT
+              </h3>
               <h4>{properties.molecular_weight.toFixed(2)}</h4>
             </div>
             <div className="items">
@@ -513,35 +532,67 @@ const Compound = ({
               <h4>{properties.tpsa.toFixed(2)}</h4>
             </div>
             <div className="items">
-              <h3>H-BOND<br />DONORS</h3>
+              <h3>
+                H-BOND
+                <br />
+                DONORS
+              </h3>
               <h4>{properties.h_bond_donors}</h4>
             </div>
             <div className="items">
-              <h3>H-BOND<br />ACCEPTORS</h3>
+              <h3>
+                H-BOND
+                <br />
+                ACCEPTORS
+              </h3>
               <h4>{properties.h_bond_acceptors}</h4>
             </div>
             <div className="items">
-              <h3>ROTATABLE<br />BONDS</h3>
+              <h3>
+                ROTATABLE
+                <br />
+                BONDS
+              </h3>
               <h4>{properties.rotatable_bonds}</h4>
             </div>
             <div className="items">
-              <h3>HEAVY<br />ATOM COUNT</h3>
+              <h3>
+                HEAVY
+                <br />
+                ATOM COUNT
+              </h3>
               <h4>{properties.heavy_atom_count}</h4>
             </div>
             <div className="items">
-              <h3>RING<br />COUNT</h3>
+              <h3>
+                RING
+                <br />
+                COUNT
+              </h3>
               <h4>{properties.ring_count}</h4>
             </div>
             <div className="items">
-              <h3>AROMATIC<br />RING COUNT</h3>
+              <h3>
+                AROMATIC
+                <br />
+                RING COUNT
+              </h3>
               <h4>{properties.aromatic_ring_count}</h4>
             </div>
             <div className="items">
-              <h3>FORMAL<br />CHARGE</h3>
+              <h3>
+                FORMAL
+                <br />
+                CHARGE
+              </h3>
               <h4>{properties.formal_charge}</h4>
             </div>
             <div className="items">
-              <h3>FRACTION<br />CSP3</h3>
+              <h3>
+                FRACTION
+                <br />
+                CSP3
+              </h3>
               <h4>{properties.fraction_csp3.toFixed(2)}</h4>
             </div>
             <div className="items">
@@ -553,9 +604,7 @@ const Compound = ({
 
         <div className="compound-data-sections">
           <div className="compound-data-section">
-            <div
-              className={`compound-data-heading${expandedSections.proteins ? " is-expanded" : ""}`}
-            >
+            <div className={`compound-data-heading${expandedSections.proteins ? " is-expanded" : ""}`}>
               <h3>TARGET PROTEINS</h3>
               <span>
                 {compound_details.summary?.protein_count ??
@@ -602,9 +651,7 @@ const Compound = ({
                           formatFieldLabel(field),
                           value,
                         ]);
-                      const nestedProteinFields = Object.entries(
-                        nestedProtein,
-                      )
+                      const nestedProteinFields = Object.entries(nestedProtein)
                         .filter(
                           ([field]) =>
                             !excludedProteinFields.has(field) &&
@@ -655,7 +702,10 @@ const Compound = ({
                           <div className="compound-data-field-row protein-sequence-row">
                             {renderFields([
                               ["Sequence", nestedProtein.sequence, 60],
-                              ["Sequence Length", nestedProtein.sequence_length],
+                              [
+                                "Sequence Length",
+                                nestedProtein.sequence_length,
+                              ],
                             ])}
                           </div>
                         </article>
@@ -679,9 +729,7 @@ const Compound = ({
           </div>
 
           <div className="compound-data-section">
-            <div
-              className={`compound-data-heading${expandedSections.sideEffects ? " is-expanded" : ""}`}
-            >
+            <div className={`compound-data-heading${expandedSections.sideEffects ? " is-expanded" : ""}`}>
               <h3>POTENTIAL SIDE EFFECTS</h3>
               <span>
                 {compound_details.summary?.side_effect_count ??
@@ -740,9 +788,7 @@ const Compound = ({
           </div>
 
           <div className="compound-data-section">
-            <div
-              className={`compound-data-heading${expandedSections.diseases ? " is-expanded" : ""}`}
-            >
+            <div className={`compound-data-heading${expandedSections.diseases ? " is-expanded" : ""}`}>
               <h3>TREATABLE DISEASES</h3>
               <span>
                 {compound_details.summary?.treatable_disease_count ??
@@ -811,7 +857,7 @@ const Compound = ({
               </>
             )}
           </div>
-        </div>
+        </div>  
       </section>
     </main>
   );

@@ -1,3 +1,7 @@
+.recent-compounds {
+  min-height: 100%;
+}
+
 .recent-similarity-card {
   display: flex;
   flex-direction: column;
@@ -29,8 +33,102 @@
 
 .recent-similarity-compound {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  width: 100%;
   gap: 15px;
+}
+
+.recent-similarity-compound .recent-empty-state {
+  width: 100%;
+  margin: 0;
+  padding: 28px 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #fff;
+  color: #526b8d;
+  text-align: center;
+}
+
+.recent-similarity-compound .recent-empty-state[role="status"] {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+.recent-similarity-compound .compound-empty-state {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-height: 280px;
+  padding: 48px 24px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid #c7d8e9;
+  border-radius: 9px;
+  color: #526b8d;
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      rgba(6, 73, 219, 0.09) 0%,
+      transparent 68%
+    ),
+    #fff;
+  box-shadow: 0 5px 12px rgba(15, 23, 42, 0.06);
+  text-align: center;
+}
+
+.recent-similarity-compound .empty-state-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+}
+
+.recent-similarity-compound .compound-empty-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  margin-bottom: 4px;
+  border: 1px solid rgba(6, 73, 219, 0.12);
+  border-radius: 10px;
+  color: #0649db;
+  background: rgba(6, 73, 219, 0.052);
+}
+
+.recent-similarity-compound .compound-empty-eyebrow {
+  color: #0649db;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+
+.recent-similarity-compound .compound-empty-state h2,
+.recent-similarity-compound .compound-empty-state p {
+  margin: 0;
+}
+
+.recent-similarity-compound .compound-empty-state h2 {
+  color: #0f172a;
+  font-size: 21px;
+  font-weight: 600;
+}
+
+.recent-similarity-compound .compound-empty-state p {
+  max-width: 440px;
+  color: #526b8d;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .recent-similarity-compound .title-container {

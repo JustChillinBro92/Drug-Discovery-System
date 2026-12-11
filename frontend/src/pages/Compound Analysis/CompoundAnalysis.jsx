@@ -241,23 +241,32 @@ const CompoundAnalysis = () => {
             <span className="count">{queue.length} in workspace (Max 5)</span>
           </div>
           <div className="analyzed-compounds-list">
-            {queue.map((compound, index) => (
-              <button
-                type="button"
-                className="queue-item"
-                key={`${compound}-${index}`}
-                onClick={() =>
-                  setQueue((current) =>
-                    current.filter((_, queueIndex) => queueIndex !== index),
-                  )
-                }
-                disabled={isAnalyzing}
-                aria-label={`Remove ${compound} from queue`}
-              >
-                <p>{compound}</p>
-                <Trash2 className="remove" size={15} />
-              </button>
-            ))}
+            {queue.length > 0 ? (
+              queue.map((compound, index) => (
+                <button
+                  type="button"
+                  className="queue-item"
+                  key={`${compound}-${index}`}
+                  onClick={() =>
+                    setQueue((current) =>
+                      current.filter((_, queueIndex) => queueIndex !== index),
+                    )
+                  }
+                  disabled={isAnalyzing}
+                  aria-label={`Remove ${compound} from queue`}
+                >
+                  <p>{compound}</p>
+                  <Trash2 className="remove" size={15} />
+                </button>
+              ))
+            ) : (
+              <div className="queue-empty-state">
+                <span>
+                  No compounds added yet. Add one above or choose a quick
+                  sample.
+                </span>
+              </div>
+            )}
           </div>
         </div>
         {error && (

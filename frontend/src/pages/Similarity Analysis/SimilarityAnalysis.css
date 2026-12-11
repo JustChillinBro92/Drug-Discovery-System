@@ -24,15 +24,25 @@
 }
 
 .query-compound-list {
+  flex-wrap: wrap;
   justify-content: space-between;
   overflow-x: hidden;
+}
+
+.query-compound-list .queue-empty-state {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .add-compound:hover {
   transform: translateX(3px);
 }
-.run-similarity:hover {
+.run-similarity:hover:not(:disabled) {
   transform: translateX(-3px);
+}
+
+.run-similarity:disabled {
+  cursor: not-allowed;
 }
 
 @media (max-width: 700px) {
@@ -44,5 +54,9 @@
 
   .run-similarity {
     width: 100%;
+  }
+
+  .query-compound-list .queue-empty-state {
+    flex-basis: 100%;
   }
 }
