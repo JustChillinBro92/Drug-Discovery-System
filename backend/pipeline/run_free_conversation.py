@@ -1,7 +1,7 @@
 import json
 from uuid import uuid4
 
-from models.conversation_state import ConversationState
+from models.conversation_state import ConversationMessage, ConversationState
 from api.response_models import ConversationResponse
 
 from config.config import settings
@@ -80,6 +80,12 @@ def clear_session(conversation_id: str, user_id: str | None = None):
     return session
 
 
+def discard_session(conversation_id: str, user_id: str | None = None):
+    session = conversation_sessions.get(conversation_id)
+    if session is not None and session["user_id"] == user_id:
+        del conversation_sessions[conversation_id]
+
+
 def execute(
     conversation_id: str,
     query: str,
@@ -101,7 +107,18 @@ def run_user_input(
     query: str,
     user_id: str | None = None,
 ):
+    session = _get_session(conversation_id, user_id)
+    session["state"].set_title_from_first_message(query)
     response = execute(conversation_id, query, user_id=user_id)
+    session["state"].chat_messages.extend(
+        [
+            ConversationMessage(role="user", text=query),
+            ConversationMessage(
+                role="assistant",
+                text=response.answer or "",
+            ),
+        ]
+    )
 
     print("\nAI:", response.answer)
 

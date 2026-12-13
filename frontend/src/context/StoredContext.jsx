@@ -5,6 +5,7 @@ import { StoreContext } from "./storeContext";
 import { authenticatedFetch } from "../lib/api";
 
 const literatureStoragePrefix = "drug-discovery-literature-state";
+const legacyConversationStoragePrefix = "drug-discovery-conversation-id";
 const emptyConversationState = {
   analyzed_compounds: [],
   similarity_results: [],
@@ -16,7 +17,9 @@ const emptyConversationState = {
 const readStoredLiteratureState = (userId) => {
   try {
     const storageKey = `${literatureStoragePrefix}:${userId}`;
-    return JSON.parse(sessionStorage.getItem(storageKey)) || {};
+    const storedState = JSON.parse(sessionStorage.getItem(storageKey)) || {};
+    delete storedState.messages;
+    return storedState;
   } catch {
     return {};
   }
@@ -27,13 +30,20 @@ const StoreContextProvider = (props) => {
   const backendUrl =
     import.meta.env.VITE_BACKEND_URL || "http://127.0.0.1:8000";
 
-  const conversationStoragePrefix = "drug-discovery-conversation-id";
   const { user } = useAuth();
   const userId = user?.id;
 
   const [token, setToken] = useState("");
 
-  const [conversationIds, setConversationIds] = useState({});
+  const [activeConversation, setActiveConversationState] = useState(null);
+  const [conversationSessions, setConversationSessions] = useState([]);
+  const [conversationSessionsLoading, setConversationSessionsLoading] =
+    useState(false);
+  const [conversationSessionsError, setConversationSessionsError] =
+    useState("");
+  const [conversationSessionsOwnerId, setConversationSessionsOwnerId] =
+    useState(null);
+  const conversationActivationVersion = useRef(0);
   const [conversationStateSnapshot, setConversationStateSnapshot] = useState(null);
   const [conversationStateErrorSnapshot, setConversationStateErrorSnapshot] = useState(null);
   const conversationStateRequestId = useRef(0);
@@ -43,14 +53,10 @@ const StoreContextProvider = (props) => {
 
   const [literatureStates, setLiteratureStates] = useState({});
 
-  const conversationId = useMemo(() => {
-    if (!userId) return null;
-
-    const storageKey = `${conversationStoragePrefix}:${userId}`;
-    return (
-      conversationIds[userId] ?? sessionStorage.getItem(storageKey)
-    );
-  }, [conversationIds, userId]);
+  const conversationId =
+    activeConversation && activeConversation.userId === userId
+      ? activeConversation.conversationId
+      : null;
 
   const literatureState = useMemo(() => {
     if (!userId) return {};
@@ -67,16 +73,74 @@ const StoreContextProvider = (props) => {
         throw new Error("Sign in to update this conversation.");
       }
 
-      setConversationIds((current) => ({
-        ...current,
-        [userId]:
+      setActiveConversationState((current) => ({
+        userId,
+        conversationId:
           typeof nextConversationId === "function"
-            ? nextConversationId(current[userId] ?? conversationId)
+            ? nextConversationId(
+                current?.userId === userId
+                  ? current.conversationId
+                  : null,
+              )
             : nextConversationId,
       }));
     },
-    [conversationId, userId],
+    [userId],
   );
+
+  const setActiveConversation = useCallback(
+    (nextConversationId) => {
+      if (!userId) {
+        throw new Error("Sign in to update this conversation.");
+      }
+
+      conversationActivationVersion.current += 1;
+      setConversationId(nextConversationId);
+    },
+    [setConversationId, userId],
+  );
+
+  const refreshConversationSessions = useCallback(async () => {
+    if (!userId) return [];
+
+    setConversationSessionsOwnerId(userId);
+    setConversationSessionsLoading(true);
+    setConversationSessionsError("");
+    try {
+      const response = await authenticatedFetch(`${backendUrl}/sessions`, {
+        cache: "no-store",
+      });
+      let payload;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new Error("The backend returned invalid session history.");
+      }
+      if (!response.ok) {
+        throw new Error(payload?.detail || "Unable to load session history.");
+      }
+      if (
+        !Array.isArray(payload) ||
+        payload.some(
+          (session) =>
+            !session ||
+            typeof session.conversation_id !== "string" ||
+            typeof session.title !== "string",
+        )
+      ) {
+        throw new Error("The backend returned invalid session history.");
+      }
+      setConversationSessions(payload);
+      return payload;
+    } catch (error) {
+      const message =
+        error instanceof TypeError ? "Cannot reach the backend." : error.message;
+      setConversationSessionsError(message);
+      throw new Error(message, { cause: error });
+    } finally {
+      setConversationSessionsLoading(false);
+    }
+  }, [backendUrl, userId]);
 
   const updateLiteratureState = useCallback(
     (updater) => {
@@ -110,7 +174,6 @@ const StoreContextProvider = (props) => {
       throw new Error("Sign in to start a conversation.");
     }
 
-    const conversationStorageKey = `${conversationStoragePrefix}:${userId}`;
     const response = await authenticatedFetch(`${backendUrl}/sessions`, {
       method: "POST",
     });
@@ -119,37 +182,53 @@ const StoreContextProvider = (props) => {
       throw new Error("Unable to start a conversation.");
     }
 
-    const session = await response.json();
-    sessionStorage.setItem(conversationStorageKey, session.conversation_id);
-    setConversationId(session.conversation_id);
+    let session;
+    try {
+      session = await response.json();
+    } catch {
+      throw new Error("The backend returned an invalid session.");
+    }
+    if (!session || typeof session.conversation_id !== "string") {
+      throw new Error("The backend returned an invalid session.");
+    }
+    setActiveConversation(session.conversation_id);
     return session.conversation_id;
-  }, [backendUrl, setConversationId, userId]);
+  }, [backendUrl, setActiveConversation, userId]);
 
   const ensureConversation = useCallback(async () => {
     if (!userId) {
       throw new Error("Sign in to start a conversation.");
     }
 
-    const storedId = sessionStorage.getItem(
-      `${conversationStoragePrefix}:${userId}`,
-    );
-    if (storedId) {
-      setConversationId(storedId);
-      return storedId;
+    const sessions = await refreshConversationSessions();
+    if (
+      conversationId &&
+      sessions.some((session) => session.conversation_id === conversationId)
+    ) {
+      return conversationId;
+    }
+
+    if (sessions.length > 0) {
+      return setActiveConversation(sessions[0].conversation_id);
     }
 
     return startNewConversation();
-  }, [setConversationId, startNewConversation, userId]);
+  }, [
+    conversationId,
+    refreshConversationSessions,
+    startNewConversation,
+    userId,
+    setActiveConversation,
+  ]);
 
-  const refreshConversationState = useCallback(async () => {
-    if (!conversationId) {
+  const loadConversationState = useCallback(async (requestedConversationId) => {
+    if (!requestedConversationId) {
       setConversationStateSnapshot(null);
       setConversationStateErrorSnapshot(null);
       return null;
     }
 
     const requestId = ++conversationStateRequestId.current;
-    const requestedConversationId = conversationId;
     setConversationStateErrorSnapshot(null);
 
     try {
@@ -200,7 +279,87 @@ const StoreContextProvider = (props) => {
       }
       return null;
     }
-  }, [backendUrl, conversationId]);
+  }, [backendUrl]);
+
+  const refreshConversationState = useCallback(
+    (requestedConversationId = conversationId) =>
+      loadConversationState(requestedConversationId),
+    [conversationId, loadConversationState],
+  );
+
+  const resumeConversation = useCallback(
+    async (requestedConversationId) => {
+      if (!userId) {
+        throw new Error("Sign in to resume a conversation.");
+      }
+
+      const response = await authenticatedFetch(
+        `${backendUrl}/sessions/${encodeURIComponent(requestedConversationId)}/resume`,
+        { method: "POST" },
+      );
+      let payload;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new Error("The backend returned an invalid session.");
+      }
+      if (!response.ok) {
+        throw new Error(payload?.detail || "Unable to resume this session.");
+      }
+      if (payload?.conversation_id !== requestedConversationId) {
+        throw new Error("The backend resumed a different session.");
+      }
+
+      setActiveConversation(requestedConversationId);
+      const state = await loadConversationState(requestedConversationId);
+      if (!state) {
+        throw new Error("Unable to load the resumed session.");
+      }
+      return requestedConversationId;
+    },
+    [
+      backendUrl,
+      loadConversationState,
+      setActiveConversation,
+      userId,
+    ],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const activationVersion = conversationActivationVersion.current;
+
+    if (!userId) return undefined;
+    sessionStorage.removeItem(
+      `${legacyConversationStoragePrefix}:${userId}`,
+    );
+
+    const loadLatestSession = async () => {
+      try {
+        const sessions = await refreshConversationSessions();
+        if (
+          cancelled ||
+          activationVersion !== conversationActivationVersion.current
+        ) {
+          return;
+        }
+
+        const latestSession = sessions[0];
+        setActiveConversation(latestSession?.conversation_id ?? null);
+      } catch {
+        return;
+      }
+    };
+
+    void loadLatestSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    refreshConversationSessions,
+    setActiveConversation,
+    userId,
+  ]);
 
   const fetchCompoundSection = useCallback(
     async ({ chemblId, section, search = "", limit = 50, offset = 0 }) => {
@@ -344,10 +503,8 @@ const StoreContextProvider = (props) => {
   const clearConversation = useCallback(async () => {
     await clearConversationHistory();
 
-    const conversationStorageKey = `${conversationStoragePrefix}:${userId}`;
-    sessionStorage.removeItem(conversationStorageKey);
-    setConversationId(null);
-  }, [clearConversationHistory, setConversationId, userId]);
+    setActiveConversation(null);
+  }, [clearConversationHistory, setActiveConversation]);
 
   useEffect(() => {
     if (!userId) return;
@@ -385,6 +542,16 @@ const StoreContextProvider = (props) => {
     clearConversation,
     literatureState,
     updateLiteratureState,
+    conversationSessions:
+      conversationSessionsOwnerId === userId ? conversationSessions : [],
+    conversationSessionsLoading:
+      conversationSessionsOwnerId === userId
+        ? conversationSessionsLoading
+        : Boolean(userId),
+    conversationSessionsError:
+      conversationSessionsOwnerId === userId ? conversationSessionsError : "",
+    refreshConversationSessions,
+    resumeConversation,
   };
 
   return (

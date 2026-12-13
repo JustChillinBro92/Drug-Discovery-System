@@ -81,6 +81,7 @@ const CompoundAnalysis = () => {
             conversation_id: conversationId,
             mode: "molecule_analysis",
             query: compoundName,
+            analysis_compounds: queue,
           }),
         });
 

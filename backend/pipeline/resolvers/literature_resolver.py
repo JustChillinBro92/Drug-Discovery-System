@@ -95,6 +95,7 @@ class LiteratureResolver:
             context=context,
             query=request.query
         )
+        state.set_title_from_first_message(request.query)
         
         return PipelineResponse(
             mode=request.mode,

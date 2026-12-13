@@ -115,7 +115,7 @@ const Auth = () => {
                   disabled={isSubmitting}
                 >
                   {isSubmitting
-                    ? "Please wait..."
+                    ? "Signing in..."
                     : isSigningUp
                       ? "Create account"
                       : "Sign in"}

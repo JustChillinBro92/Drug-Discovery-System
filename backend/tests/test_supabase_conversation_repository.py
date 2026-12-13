@@ -78,6 +78,74 @@ class SupabaseConversationRepositoryTests(unittest.TestCase):
             self.repository.load_state("conversation-id", "user-id")
         )
 
+    @patch("services.supabase_conversation_repository.requests.request")
+    def test_lists_sessions_for_user_newest_first(self, request):
+        self.repository.page_size = 2
+        sessions = [
+            {
+                "conversation_id": "conversation-id",
+                "created_at": "2026-12-01T10:00:00+00:00",
+                "updated_at": "2026-12-02T10:00:00+00:00",
+                "state": {"conversation_id": "conversation-id"},
+            }
+        ]
+        response = Mock(ok=True)
+        response.json.return_value = sessions
+        request.return_value = response
+
+        self.assertEqual(self.repository.list_sessions("user-id"), sessions)
+        self.assertEqual(
+            request.call_args.kwargs["params"],
+            {
+                "select": "conversation_id,created_at,updated_at,state",
+                "user_id": "eq.user-id",
+                "order": "updated_at.desc",
+                "limit": 2,
+                "offset": 0,
+            },
+        )
+
+    @patch("services.supabase_conversation_repository.requests.request")
+    def test_lists_all_session_pages(self, request):
+        self.repository.page_size = 2
+        first_page = Mock(ok=True)
+        first_page.json.return_value = [
+            {"state": {}},
+            {"state": {}},
+        ]
+        second_page = Mock(ok=True)
+        second_page.json.return_value = [{"state": {}}]
+        request.side_effect = [first_page, second_page]
+
+        self.assertEqual(len(self.repository.list_sessions("user-id")), 3)
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(
+            request.call_args_list[1].kwargs["params"]["offset"],
+            2,
+        )
+
+    @patch("services.supabase_conversation_repository.requests.request")
+    def test_touch_is_scoped_to_user_and_reports_missing_session(self, request):
+        response = Mock(ok=True)
+        response.json.return_value = []
+        request.return_value = response
+
+        self.assertFalse(
+            self.repository.touch_session("conversation-id", "user-id")
+        )
+        self.assertEqual(request.call_args.args[0], "PATCH")
+        self.assertEqual(
+            request.call_args.kwargs["params"],
+            {
+                "conversation_id": "eq.conversation-id",
+                "user_id": "eq.user-id",
+            },
+        )
+        self.assertEqual(
+            request.call_args.kwargs["headers"]["Prefer"],
+            "return=representation",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

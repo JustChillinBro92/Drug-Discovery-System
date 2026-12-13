@@ -1,5 +1,5 @@
 from uuid import uuid4
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -55,10 +55,21 @@ class LiteratureRetrievalState(BaseModel):
     offset: int = 0
 
 
+class ConversationMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str
+    sources: List[Dict[str, Any]] = Field(default_factory=list)
+
+
 class ConversationState(BaseModel):
     conversation_id: str = Field(
         default_factory=lambda: str(uuid4()),
         description="Unique identifier for this conversation."
+    )
+
+    title: Optional[str] = Field(
+        default=None,
+        description="Title selected by the first activity in this session."
     )
     
     analyzed_compounds: List[EntityState] = Field(
@@ -88,3 +99,29 @@ class ConversationState(BaseModel):
         default_factory=list,
         description="Conversation-specific facts that should persist across mode switches."
     )
+
+    chat_messages: List[ConversationMessage] = Field(
+        default_factory=list,
+        description="Agent Mode messages persisted with this session."
+    )
+
+    literature_messages: List[ConversationMessage] = Field(
+        default_factory=list,
+        description="Literature Assistant messages persisted with this session."
+    )
+
+    def set_title_from_first_message(self, message: str):
+        if not self.title and message.strip():
+            self.title = message.strip()
+
+    def set_title_from_analysis(self, compound_names: List[str]):
+        if self.title:
+            return
+
+        names = [name.strip() for name in compound_names if name.strip()]
+        if names:
+            self.title = f"Analyze {', '.join(names)}"
+
+    def set_title_from_similarity(self, query_compound: str):
+        if not self.title and query_compound.strip():
+            self.title = f"{query_compound.strip()} Similarity Analysis"

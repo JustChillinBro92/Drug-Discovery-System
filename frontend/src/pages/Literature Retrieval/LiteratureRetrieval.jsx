@@ -33,10 +33,11 @@ const LiteratureRetrieval = () => {
     startNewConversation,
     clearConversationHistory,
     refreshConversationState,
+    conversationState,
     literatureState,
     updateLiteratureState,
   } = useContext(StoreContext);
-
+  const messages = conversationState?.literature_messages ?? [];
   const [topic, setTopic] = useState(literatureState.topic || "");
   const [pageSize, setPageSize] = useState(literatureState.pageSize || 100);
   const [topK, setTopK] = useState(literatureState.topK || 5);
@@ -63,7 +64,7 @@ const LiteratureRetrieval = () => {
   const [retrievedTopic, setRetrievedTopic] = useState(
     literatureState.retrievedTopic || "",
   );
-  const [messages, setMessages] = useState(literatureState.messages || []);
+  const [pendingMessage, setPendingMessage] = useState(null);
   const [typingMessage, setTypingMessage] = useState(null);
 
   const handleFetch = async (event) => {
@@ -94,6 +95,12 @@ const LiteratureRetrieval = () => {
 
       const analysis = await response.json();
       const result = analysis.result || {};
+      const state = await refreshConversationState(conversationId);
+      if (!state) {
+        throw new Error(
+          "Literature was retrieved, but session history did not reload.",
+        );
+      }
 
       setRetrievedTopic(trimmedTopic);
       setPapersAdded(result.papers_added || 0);
@@ -101,13 +108,6 @@ const LiteratureRetrieval = () => {
       setGlobalActivePapers(result.global_active_papers || 0);
       setGlobalActiveChunks(result.global_active_chunks || 0);
       setDuplicates(result.duplicate_papers || 0);
-      setMessages((current) => [
-        ...current,
-        {
-          role: "assistant",
-          text: `Literature retrieval is complete for "${trimmedTopic}". Ask a question to synthesize the indexed evidence.`,
-        },
-      ]);
       setTypingMessage(null);
     } catch (fetchError) {
       setError(
@@ -128,10 +128,7 @@ const LiteratureRetrieval = () => {
     setIsInquiring(true);
     setTypingMessage(null);
     setChatQuery("");
-    setMessages((current) => [
-      ...current,
-      { role: "user", text: trimmedQuery },
-    ]);
+    setPendingMessage({ role: "user", text: trimmedQuery });
 
     try {
       const conversationId = await ensureConversation();
@@ -150,20 +147,20 @@ const LiteratureRetrieval = () => {
       }
 
       const result = await response.json();
-      await refreshConversationState();
+      const state = await refreshConversationState(conversationId);
+      if (!state) {
+        throw new Error(
+          "The response was saved, but session history did not reload.",
+        );
+      }
       const conversationResult = result.result || {};
-      const assistantMessage = {
+      setTypingMessage({
         role: "assistant",
         text: conversationResult.answer || "No response was returned!",
         sources: Array.isArray(conversationResult.sources)
           ? conversationResult.sources
           : [],
-      };
-      setTypingMessage(assistantMessage);
-      setMessages((current) => [
-        ...current,
-        assistantMessage,
-      ]); 
+      });
     } catch (chatError) {
       setError(
         chatError instanceof TypeError
@@ -171,6 +168,7 @@ const LiteratureRetrieval = () => {
           : chatError.message,
       );
     } finally {
+      setPendingMessage(null);
       setIsInquiring(false);
     }
   };
@@ -182,7 +180,7 @@ const LiteratureRetrieval = () => {
     setIsClearing(true);
     try {
       await clearConversationHistory();
-      setMessages([]);
+      setPendingMessage(null);
       setTypingMessage(null);
       setChatQuery("");
     } catch (clearError) {
@@ -203,7 +201,7 @@ const LiteratureRetrieval = () => {
     setIsStartingSession(true);
     try {
       await startNewConversation();
-      setMessages([]);
+      setPendingMessage(null);
       setTypingMessage(null);
       setChatQuery("");
     } catch (sessionError) {
@@ -263,7 +261,6 @@ const LiteratureRetrieval = () => {
       globalActiveChunks,
       duplicates,
       retrievedTopic,
-      messages,
     });
   }, [
     topic,
@@ -276,9 +273,12 @@ const LiteratureRetrieval = () => {
     globalActiveChunks,
     duplicates,
     retrievedTopic,
-    messages,
     updateLiteratureState,
   ]);
+
+  const visibleMessages = pendingMessage
+    ? [...messages, pendingMessage]
+    : messages;
 
   return (
     <main className="compound-analysis literature-analysis">
@@ -451,7 +451,7 @@ const LiteratureRetrieval = () => {
         </div>
 
         <div className="chatbox-body">
-          {messages.length === 0 ? (
+          {visibleMessages.length === 0 ? (
             <>
               <div className="assistant-sparkle-icon">
                 <Sparkles size={15} className="sparkle" />
@@ -466,7 +466,7 @@ const LiteratureRetrieval = () => {
             </>
           ) : (
             <div className="literature-message-list">
-              {messages.map((message, index) => (
+              {visibleMessages.map((message, index) => (
                 <div
                   className={`literature-message ${message.role}`}
                   key={`${message.role}-${index}`}
@@ -481,7 +481,11 @@ const LiteratureRetrieval = () => {
                       text={message.text}
                       sources={message.sources}
                       messageId={index}
-                      animate={message === typingMessage}
+                      animate={
+                        index === visibleMessages.length - 1 &&
+                        message.role === "assistant" &&
+                        message.text === typingMessage?.text
+                      }
                     />
                   ) : (
                     <div className="chatbox-output">

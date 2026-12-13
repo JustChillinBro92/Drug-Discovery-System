@@ -88,7 +88,7 @@
 
 .auth-submit-box {
   display: flex;
-  border: 1.6px solid black;
+  border: 1.6px solid rgb(164, 164, 164);
   border-radius: 4px 4px 0px 0px;
   background-color: rgb(247, 247, 247);
 }
@@ -98,9 +98,9 @@
   width: 100%;
   min-height: 50px;
   border: 0;
-  border-radius: 4px 4px 0px 0px;
-  border-right: 4px solid rgb(164, 164, 164);
-  border-bottom: 4px solid rgb(147, 147, 147);
+  border-radius: 2px 4px 0px 0px;
+  border-left: 4px solid rgb(164, 164, 164);
+  border-top: 4px solid rgb(147, 147, 147);
   background: #0649db;
   color: #fff;
   font-size: 14px;
@@ -111,7 +111,7 @@
 
 .auth-submit:hover:not(:disabled) {
   background: #053db8;
-  transform: translate3d(1px, 0.5px, 0);
+  transform: translate3d(-2.2px, -3px, 0px);
 }
 
 .auth-submit:disabled {

@@ -5,7 +5,7 @@ from api.request_models import (
     AnalysisRequest,
     ConversationRequest
 )
-from models.conversation_state import ConversationState
+from models.conversation_state import ConversationMessage, ConversationState
 from api.auth import require_authenticated_user
 from api.response_models import (
     HealthCheckResponse,
@@ -17,6 +17,7 @@ from pipeline.run_pipeline import execute, orchestrator
 from pipeline.run_free_conversation import (
     clear_session,
     create_session,
+    discard_session,
     get_or_create_session,
     run_user_input
 )
@@ -44,24 +45,25 @@ def _load_persisted_session(conversation_id, user_id):
             detail=str(error)
         ) from error
 
-    if not session.get("state_loaded", False):
-        state_data = conversation_repository.load_state(
-            conversation_id,
-            user_id
+    state_data = conversation_repository.load_state(
+        conversation_id,
+        user_id
+    )
+    if state_data is None:
+        discard_session(conversation_id, user_id)
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found."
         )
-        if state_data is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Conversation not found."
-            )
-        try:
-            session["state"] = ConversationState.model_validate(state_data)
-        except ValidationError as error:
-            raise HTTPException(
-                status_code=503,
-                detail="Stored conversation state is invalid."
-            ) from error
-        session["state_loaded"] = True
+
+    try:
+        session["state"] = ConversationState.model_validate(state_data)
+    except ValidationError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Stored conversation state is invalid."
+        ) from error
+    session["state_loaded"] = True
 
     return session
 
@@ -72,6 +74,82 @@ def _persist_session(session):
         user_id=session["user_id"],
         state=session["state"].model_dump(mode="json"),
     )
+
+
+def _session_summary(session):
+    state = session["state"]
+    compounds = state.get("analyzed_compounds", [])
+    retrievals = list(state.get("literature_retrievals", {}).values())
+
+    title = state.get("title") or next(
+        (
+            message.get("text", "").strip()
+            for message in state.get("chat_messages", [])
+            if isinstance(message, dict)
+            and message.get("role") == "user"
+            and isinstance(message.get("text"), str)
+            and message.get("text").strip()
+        ),
+        "",
+    )
+    for entity in reversed(compounds):
+        if title:
+            break
+        compound = (
+            entity.get("compound_details", {}).get("compound", {})
+            if isinstance(entity, dict)
+            else {}
+        )
+        title = compound.get("canonical_name") or ""
+        if title:
+            break
+    if not title:
+        title = next(
+            (
+                retrieval.get("query", "").strip()
+                for retrieval in reversed(retrievals)
+                if isinstance(retrieval, dict)
+                and retrieval.get("query", "").strip()
+            ),
+            "",
+        )
+    if not title:
+        title = next(
+            (
+                context.strip()
+                for context in reversed(state.get("important_context", []))
+                if isinstance(context, str) and context.strip()
+            ),
+            "Research session",
+        )
+
+    referenced_papers = set(state.get("referenced_paper_ids", []))
+    if not referenced_papers:
+        referenced_papers = {
+            paper.get("pmid") or paper.get("pmcid") or paper.get("doi")
+            for retrieval in retrievals
+            if isinstance(retrieval, dict)
+            for paper in retrieval.get("referenced_papers", [])
+            if isinstance(paper, dict)
+            and (paper.get("pmid") or paper.get("pmcid") or paper.get("doi"))
+        }
+    retrieved_chunks = {
+        chunk_id
+        for retrieval in retrievals
+        if isinstance(retrieval, dict)
+        for chunk_id in retrieval.get("retrieved_chunk_ids", [])
+    }
+
+    return {
+        "conversation_id": session["conversation_id"],
+        "created_at": session["created_at"],
+        "updated_at": session["updated_at"],
+        "title": title,
+        "analyzed_compounds": len(compounds),
+        "cited_papers": len(referenced_papers),
+        "retrieved_chunks": len(retrieved_chunks),
+        "literature_searches": len(retrievals),
+    }
 
 
 def _run_and_persist(session, operation):
@@ -109,6 +187,18 @@ def literature_retrievals(user: dict = Depends(require_authenticated_user)):
         ) from error
 
 
+@router.get("/sessions")
+def list_conversations(user: dict = Depends(require_authenticated_user)):
+    try:
+        sessions = conversation_repository.list_sessions(user["id"])
+        return [_session_summary(session) for session in sessions]
+    except SupabasePersistenceError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
+
+
 @router.post("/sessions")
 def create_conversation(user: dict = Depends(require_authenticated_user)):
     conversation_id, session = create_session(user_id=user["id"])
@@ -120,6 +210,40 @@ def create_conversation(user: dict = Depends(require_authenticated_user)):
             detail=str(error),
         ) from error
     session["state_loaded"] = True
+    return {"conversation_id": conversation_id}
+
+
+@router.post("/sessions/{conversation_id}/resume")
+def resume_conversation(
+    conversation_id: str,
+    user: dict = Depends(require_authenticated_user),
+):
+    try:
+        _load_persisted_session(conversation_id, user["id"])
+        if not conversation_repository.touch_session(
+            conversation_id,
+            user["id"],
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail="Conversation not found.",
+            )
+    except SupabasePersistenceError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
+    except PermissionError as error:
+        raise HTTPException(
+            status_code=403,
+            detail=str(error),
+        ) from error
+    except ValueError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error),
+        ) from error
+
     return {"conversation_id": conversation_id}
 
 
@@ -181,15 +305,49 @@ def analyze(
 
     try:
         session = _load_persisted_session(conversation_id, user["id"])
-        result = _run_and_persist(
-            session,
-            lambda: execute(
+        def run_analysis():
+            result = execute(
                 mode=request.mode,
                 query=request.query,
                 state=session["state"],
                 **arguments
             )
-        )
+            if request.mode == "molecule_analysis":
+                session["state"].set_title_from_analysis(
+                    request.analysis_compounds or [request.query]
+                )
+            elif request.mode == "similar_compound_search":
+                session["state"].set_title_from_similarity(request.query)
+            elif request.mode == "literature_acquisition":
+                session["state"].literature_messages.append(
+                    ConversationMessage(
+                        role="assistant",
+                        text=(
+                            f'Literature retrieval is complete for "{request.query}". '
+                            "Ask a question to synthesize the indexed evidence."
+                        ),
+                    )
+                )
+            elif request.mode == "literature_conversation":
+                session["state"].literature_messages.extend(
+                    [
+                        ConversationMessage(
+                            role="user",
+                            text=request.query,
+                        ),
+                        ConversationMessage(
+                            role="assistant",
+                            text=result.answer or "No response was returned!",
+                            sources=[
+                                source.model_dump(mode="json")
+                                for source in result.sources
+                            ],
+                        ),
+                    ]
+                )
+            return result
+
+        result = _run_and_persist(session, run_analysis)
     except SupabasePersistenceError as error:
         raise HTTPException(
             status_code=503,

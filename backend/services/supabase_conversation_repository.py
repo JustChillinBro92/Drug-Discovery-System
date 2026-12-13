@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 import requests
 
 from config.config import settings
@@ -5,6 +7,8 @@ from services.supabase_literature_repository import SupabasePersistenceError
 
 
 class SupabaseConversationRepository:
+    page_size = 1000
+
     def _request(self, method, path, **kwargs):
         secret_key = settings.SUPABASE_SECRET_KEY
         legacy_service_key = settings.SUPABASE_SERVICE_ROLE_KEY
@@ -85,6 +89,65 @@ class SupabaseConversationRepository:
                 "Supabase returned invalid conversation state."
             )
         return state
+
+    def list_sessions(self, user_id):
+        sessions = []
+        offset = 0
+        while True:
+            response = self._request(
+                "GET",
+                "conversation_states",
+                params={
+                    "select": "conversation_id,created_at,updated_at,state",
+                    "user_id": f"eq.{user_id}",
+                    "order": "updated_at.desc",
+                    "limit": self.page_size,
+                    "offset": offset,
+                },
+            )
+            try:
+                page = response.json()
+            except ValueError as error:
+                raise SupabasePersistenceError(
+                    "Supabase returned invalid conversation sessions."
+                ) from error
+
+            if not isinstance(page, list) or any(
+                not isinstance(session, dict)
+                or not isinstance(session.get("state"), dict)
+                for session in page
+            ):
+                raise SupabasePersistenceError(
+                    "Supabase returned invalid conversation sessions."
+                )
+
+            sessions.extend(page)
+            if len(page) < self.page_size:
+                return sessions
+            offset += self.page_size
+
+    def touch_session(self, conversation_id, user_id):
+        response = self._request(
+            "PATCH",
+            "conversation_states",
+            params={
+                "conversation_id": f"eq.{conversation_id}",
+                "user_id": f"eq.{user_id}",
+            },
+            headers={"Prefer": "return=representation"},
+            json={"updated_at": datetime.now(timezone.utc).isoformat()},
+        )
+        try:
+            records = response.json()
+        except ValueError as error:
+            raise SupabasePersistenceError(
+                "Supabase returned invalid conversation session data."
+            ) from error
+        if not isinstance(records, list):
+            raise SupabasePersistenceError(
+                "Supabase returned invalid conversation session data."
+            )
+        return bool(records)
 
 
 conversation_repository = SupabaseConversationRepository()

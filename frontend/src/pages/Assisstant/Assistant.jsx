@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bot,
   CircleAlert,
@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 
 import { StoreContext } from "../../context/storeContext";
-import { useAuth } from "../../context/auth";
 import { authenticatedFetch } from "../../lib/api";
 
 import "./Assistant.css";
@@ -18,52 +17,30 @@ import "./Assistant.css";
 const Assistant = () => {
   const {
     backendUrl,
+    conversationState,
     ensureConversation,
     startNewConversation,
     clearConversationHistory,
     refreshConversationState,
   } = useContext(StoreContext);
-  const { user } = useAuth();
-  const assistantActiveKey = `drug-discovery-assistant-active:${user.id}`;
-  const assistantMessagesKey = `drug-discovery-assistant-messages:${user.id}`;
-  const [assistantActive, setAssistantActive] = useState(
-    () => sessionStorage.getItem(assistantActiveKey) === "true",
-  );
-  const [messages, setMessages] = useState(() => {
-    if (sessionStorage.getItem(assistantActiveKey) !== "true") {
-      return [];
-    }
-
-    try {
-      return JSON.parse(sessionStorage.getItem(assistantMessagesKey)) || [];
-    } catch {
-      return [];
-    }
-  });
+  const [pendingMessage, setPendingMessage] = useState(null);
   const [query, setQuery] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [isStartingSession, setIsStartingSession] = useState(false);
   const [error, setError] = useState("");
   const messagesRef = useRef(null);
-
-  const hasMessages = assistantActive && messages.length > 0;
-
-  useEffect(() => {
-    if (messages.length > 0) {
-      sessionStorage.setItem(assistantMessagesKey, JSON.stringify(messages));
-    }
-  }, [assistantMessagesKey, messages]);
-
-  useEffect(() => {
-    sessionStorage.setItem(assistantActiveKey, String(assistantActive));
-  }, [assistantActive, assistantActiveKey]);
+  const visibleMessages = useMemo(() => {
+    const messages = conversationState?.chat_messages ?? [];
+    return pendingMessage ? [...messages, pendingMessage] : messages;
+  }, [conversationState?.chat_messages, pendingMessage]);
+  const hasMessages = visibleMessages.length > 0;
 
   useEffect(() => {
     if (messagesRef.current) {
       messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
     }
-  }, [messages, isSending]);
+  }, [visibleMessages, isSending]);
 
   const handleSend = async () => {
     const trimmedQuery = query.trim();
@@ -87,11 +64,7 @@ const Assistant = () => {
     }
 
     setQuery("");
-    setAssistantActive(true);
-    setMessages((currentMessages) => [
-      ...currentMessages,
-      { role: "user", text: trimmedQuery },
-    ]);
+    setPendingMessage({ role: "user", text: trimmedQuery });
 
     try {
       const response = await authenticatedFetch(
@@ -108,14 +81,14 @@ const Assistant = () => {
       }
 
       const result = await response.json();
-      await refreshConversationState();
-      setMessages((currentMessages) => [
-        ...currentMessages,
-        {
-          role: "assistant",
-          text: result.message || "No response was returned.",
-        },
-      ]);
+      const state = await refreshConversationState(activeConversationId);
+      if (!state) {
+        throw new Error("The response was saved, but chat history did not reload.");
+      }
+      setPendingMessage(null);
+      if (!result.message) {
+        setError("The assistant returned no response text.");
+      }
     } catch (requestError) {
       setError(
         requestError instanceof TypeError
@@ -141,11 +114,8 @@ const Assistant = () => {
     setIsClearing(true);
     try {
       await clearConversationHistory();
-      setMessages([]);
       setQuery("");
-      setAssistantActive(false);
-      sessionStorage.removeItem(assistantActiveKey);
-      sessionStorage.removeItem(assistantMessagesKey);
+      setPendingMessage(null);
     } catch (clearError) {
       setError(
         clearError instanceof TypeError
@@ -164,11 +134,8 @@ const Assistant = () => {
     setIsStartingSession(true);
     try {
       await startNewConversation();
-      setMessages([]);
       setQuery("");
-      setAssistantActive(false);
-      sessionStorage.removeItem(assistantActiveKey);
-      sessionStorage.removeItem(assistantMessagesKey);
+      setPendingMessage(null);
     } catch (sessionError) {
       setError(
         sessionError instanceof TypeError
@@ -239,7 +206,7 @@ const Assistant = () => {
         ) : (
           <div className="assistant-messages" ref={messagesRef}>
             <div className="message-list">
-              {messages.map((message, index) => (
+              {visibleMessages.map((message, index) => (
                 <article
                   className={`assistant-message ${message.role}`}
                   key={`${message.role}-${index}`}
