@@ -230,6 +230,37 @@ const useCompoundSection = (
   };
 };
 
+const CompoundStructureImage = ({ src, alt }) => {
+  const [status, setStatus] = useState("loading");
+
+  return (
+    <div className="image">
+      {status === "loading" && (
+        <div
+          className="image-loader"
+          role="status"
+          aria-label="Loading compound structure"
+        >
+          <span className="image-spinner" aria-hidden="true" />
+        </div>
+      )}
+      {status === "error" ? (
+        <span className="image-unavailable" role="status">
+          Compound structure unavailable
+        </span>
+      ) : (
+        <img
+          src={src}
+          alt={alt}
+          className={status === "loading" ? "is-loading" : ""}
+          onLoad={() => setStatus("loaded")}
+          onError={() => setStatus("error")}
+        />
+      )}
+    </div>
+  );
+};
+
 const Compound = ({
   compound_details,
   onPrevious,
@@ -415,15 +446,11 @@ const Compound = ({
               </div>
             </div>
 
-            <div className="image">
-              <img
-                src={imageUrl}
-                alt={`${compound.canonical_name} structure`}
-                onError={(event) => {
-                  event.currentTarget.alt = "Compound structure unavailable";
-                }}
-              />
-            </div>
+            <CompoundStructureImage
+              key={imageUrl}
+              src={imageUrl}
+              alt={`${compound.canonical_name} structure`}
+            />
           </div>
 
           <div className="lipinski">
