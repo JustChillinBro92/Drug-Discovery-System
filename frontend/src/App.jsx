@@ -1,8 +1,8 @@
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 
 import Navbar from "./components/Navbar/Navbar";
-import Sidebar from "./components/Sidebar/Sidebar";
-import Sessionbar from "./components/Sessionbar/Sessionbar";
+import Sidebar from "./components/SideBar/Sidebar";
+import Sessionbar from "./components/SessionBar/SessionBar";
 import Footer from "./components/Footer/Footer";
 import RequireAuth from "./components/RequireAuth";
 
