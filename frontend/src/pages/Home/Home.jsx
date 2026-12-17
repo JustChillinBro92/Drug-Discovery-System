@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { StoreContext } from "../../context/storeContext";
+import { authenticatedFetch } from "../../lib/api";
 
 import "./Home.css";
 
@@ -30,17 +31,18 @@ const formatUpdatedAt = (value) => {
 const Home = () => {
   const navigate = useNavigate();
   const {
+    backendUrl,
     conversationId,
     conversationSessions,
     conversationSessionsLoading,
     conversationSessionsError,
     refreshConversationSessions,
     resumeConversation,
-    startNewConversation,
   } = useContext(StoreContext);
   const [search, setSearch] = useState("");
   const [resumingId, setResumingId] = useState("");
   const [error, setError] = useState("");
+  const [availablePapers, setAvailablePapers] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -52,6 +54,49 @@ const Home = () => {
       active = false;
     };
   }, [refreshConversationSessions]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadLiteratureStats = async () => {
+      try {
+        const response = await authenticatedFetch(
+          `${backendUrl}/literature/stats`,
+        );
+        let stats;
+        try {
+          stats = await response.json();
+        } catch {
+          throw new Error("The backend returned invalid literature statistics.");
+        }
+        if (!response.ok) {
+          throw new Error(
+            stats?.detail || "Unable to load indexed literature count.",
+          );
+        }
+        if (
+          !Number.isInteger(stats?.global_active_papers) ||
+          stats.global_active_papers < 0
+        ) {
+          throw new Error("The backend returned invalid literature statistics.");
+        }
+        if (active) setAvailablePapers(stats.global_active_papers);
+      } catch (statsError) {
+        if (active) {
+          setError(
+            statsError instanceof TypeError
+              ? "Cannot reach the backend."
+              : statsError.message,
+          );
+        }
+      }
+    };
+
+    void loadLiteratureStats();
+    return () => {
+      active = false;
+    };
+  }, [backendUrl]);
 
   const activeSession = conversationSessions.find(
     (session) => session.conversation_id === conversationId,
@@ -136,7 +181,7 @@ const Home = () => {
                   COMPOUNDS
                 </h4>
                 <h3>{activeSession?.analyzed_compounds ?? 0}</h3>
-                <h5>Analyzed</h5>
+                <h5>Structures</h5>
               </div>
               <div className="items">
                 <h4>
@@ -149,21 +194,21 @@ const Home = () => {
               </div>
               <div className="items">
                 <h4>
-                  RETRIEVED
+                  INDEXED
                   <br />
                   CHUNKS
                 </h4>
-                <h3>{activeSession?.retrieved_chunks ?? 0}</h3>
-                <h5>Literature</h5>
+                <h3>{activeSession?.indexed_chunks ?? 0}</h3>
+                <h5>Chunks added</h5>
               </div>
               <div className="items">
                 <h4>
                   LITERATURE
                   <br />
-                  SEARCHES
+                  AVAILABLE
                 </h4>
-                <h3>{activeSession?.literature_searches ?? 0}</h3>
-                <h5>Searches</h5>
+                <h3>{availablePapers ?? "—"}</h3>
+                <h5>Papers</h5>
               </div>
             </div>
           </div>
@@ -249,14 +294,14 @@ const Home = () => {
                 </div>
                 <div className="item">
                   <h5>{session.analyzed_compounds}</h5>
-                  <h3>compounds</h3>
+                  <h3>structures</h3>
                 </div>
                 <div className="item">
                   <h5>{session.cited_papers}</h5>
                   <h3>sources</h3>
                 </div>
                 <div className="item">
-                  <h5>{session.retrieved_chunks}</h5>
+                  <h5>{session.indexed_chunks}</h5>
                   <h3>chunks</h3>
                 </div>
                 <div className="item">

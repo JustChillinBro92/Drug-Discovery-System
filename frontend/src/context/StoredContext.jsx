@@ -18,8 +18,12 @@ const readStoredLiteratureState = (userId) => {
   try {
     const storageKey = `${literatureStoragePrefix}:${userId}`;
     const storedState = JSON.parse(sessionStorage.getItem(storageKey)) || {};
-    delete storedState.messages;
-    return storedState;
+    return {
+      topic: storedState.topic,
+      pageSize: storedState.pageSize,
+      topK: storedState.topK,
+      chatQuery: storedState.chatQuery,
+    };
   } catch {
     return {};
   }
@@ -250,6 +254,21 @@ const StoreContextProvider = (props) => {
       }
 
       if (!response.ok) {
+        if (
+          response.status === 404 &&
+          requestId === conversationStateRequestId.current
+        ) {
+          setConversationStateSnapshot((current) =>
+            current?.conversationId === requestedConversationId ? null : current,
+          );
+          setConversationSessions((current) =>
+            current.filter(
+              (session) =>
+                session.conversation_id !== requestedConversationId,
+            ),
+          );
+          setActiveConversation(null);
+        }
         throw new Error(payload.detail || "Unable to load session state.");
       }
 
@@ -512,7 +531,12 @@ const StoreContextProvider = (props) => {
     const literatureStorageKey = `${literatureStoragePrefix}:${userId}`;
     sessionStorage.setItem(
       literatureStorageKey,
-      JSON.stringify(literatureState),
+      JSON.stringify({
+        topic: literatureState.topic,
+        pageSize: literatureState.pageSize,
+        topK: literatureState.topK,
+        chatQuery: literatureState.chatQuery,
+      }),
     );
   }, [literatureState, userId]);
 

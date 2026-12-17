@@ -38,6 +38,10 @@ const LiteratureRetrieval = () => {
     updateLiteratureState,
   } = useContext(StoreContext);
   const messages = conversationState?.literature_messages ?? [];
+  const papersAdded = conversationState?.literature_papers_added ?? 0;
+  const chunksAdded = conversationState?.literature_chunks_added ?? 0;
+  const duplicates = conversationState?.literature_duplicates_filtered ?? 0;
+  const retrievedTopic = conversationState?.literature_acquisition_topic ?? "";
   const [topic, setTopic] = useState(literatureState.topic || "");
   const [pageSize, setPageSize] = useState(literatureState.pageSize || 100);
   const [topK, setTopK] = useState(literatureState.topK || 5);
@@ -48,22 +52,8 @@ const LiteratureRetrieval = () => {
   const [isStartingSession, setIsStartingSession] = useState(false);
   const [error, setError] = useState("");
 
-  const [papersAdded, setPapersAdded] = useState(
-    literatureState.papersAdded || 0,
-  );
-  const [chunksAdded, setChunksAdded] = useState(
-    literatureState.chunksAdded || 0,
-  );
-  const [globalActivePapers, setGlobalActivePapers] = useState(
-    literatureState.globalActivePapers || 0,
-  );
-  const [globalActiveChunks, setGlobalActiveChunks] = useState(
-    literatureState.globalActiveChunks || 0,
-  );
-  const [duplicates, setDuplicates] = useState(literatureState.duplicates || 0);
-  const [retrievedTopic, setRetrievedTopic] = useState(
-    literatureState.retrievedTopic || "",
-  );
+  const [globalActivePapers, setGlobalActivePapers] = useState(0);
+  const [globalActiveChunks, setGlobalActiveChunks] = useState(0);
   const [pendingMessage, setPendingMessage] = useState(null);
   const [typingMessage, setTypingMessage] = useState(null);
 
@@ -102,12 +92,8 @@ const LiteratureRetrieval = () => {
         );
       }
 
-      setRetrievedTopic(trimmedTopic);
-      setPapersAdded(result.papers_added || 0);
-      setChunksAdded(result.chunks_added || 0);
       setGlobalActivePapers(result.global_active_papers || 0);
       setGlobalActiveChunks(result.global_active_chunks || 0);
-      setDuplicates(result.duplicate_papers || 0);
       setTypingMessage(null);
     } catch (fetchError) {
       setError(
@@ -255,24 +241,12 @@ const LiteratureRetrieval = () => {
       pageSize,
       topK,
       chatQuery,
-      papersAdded,
-      chunksAdded,
-      globalActivePapers,
-      globalActiveChunks,
-      duplicates,
-      retrievedTopic,
     });
   }, [
     topic,
     pageSize,
     topK,
     chatQuery,
-    papersAdded,
-    chunksAdded,
-    globalActivePapers,
-    globalActiveChunks,
-    duplicates,
-    retrievedTopic,
     updateLiteratureState,
   ]);
 
@@ -293,7 +267,7 @@ const LiteratureRetrieval = () => {
             <h1>Literature Acquisition Engine</h1>
             <p>
               Retrieve literature, compute semantic chunk embeddings, and
-              inspect citation-grounded evidence. Connected to Europe PMC.
+              inspect citation-grounded evidence.
             </p>
           </div>
 

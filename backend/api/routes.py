@@ -133,13 +133,6 @@ def _session_summary(session):
             if isinstance(paper, dict)
             and (paper.get("pmid") or paper.get("pmcid") or paper.get("doi"))
         }
-    retrieved_chunks = {
-        chunk_id
-        for retrieval in retrievals
-        if isinstance(retrieval, dict)
-        for chunk_id in retrieval.get("retrieved_chunk_ids", [])
-    }
-
     return {
         "conversation_id": session["conversation_id"],
         "created_at": session["created_at"],
@@ -147,7 +140,13 @@ def _session_summary(session):
         "title": title,
         "analyzed_compounds": len(compounds),
         "cited_papers": len(referenced_papers),
-        "retrieved_chunks": len(retrieved_chunks),
+        "retrieved_chunks": len({
+            chunk_id
+            for retrieval in retrievals
+            if isinstance(retrieval, dict)
+            for chunk_id in retrieval.get("retrieved_chunk_ids", [])
+        }),
+        "indexed_chunks": state.get("indexed_chunk_count", 0),
         "literature_searches": len(retrievals),
     }
 
@@ -319,6 +318,21 @@ def analyze(
             elif request.mode == "similar_compound_search":
                 session["state"].set_title_from_similarity(request.query)
             elif request.mode == "literature_acquisition":
+                session["state"].set_title_from_literature_acquisition(
+                    request.query
+                )
+                session["state"].literature_acquisition_topic = request.query
+                session["state"].literature_papers_added = (
+                    result.papers_added or 0
+                )
+                session["state"].literature_chunks_added = (
+                    result.chunks_added or 0
+                )
+                session["state"].literature_duplicates_filtered = (
+                    result.duplicate_papers or 0
+                )
+                if result.chunks_added is not None:
+                    session["state"].indexed_chunk_count += result.chunks_added
                 session["state"].literature_messages.append(
                     ConversationMessage(
                         role="assistant",

@@ -54,6 +54,44 @@ class ConversationStateChatMessageTests(unittest.TestCase):
 
         self.assertEqual(state.chat_messages, [])
         self.assertEqual(state.literature_messages, [])
+        self.assertEqual(state.indexed_chunk_count, 0)
+        self.assertIsNone(state.literature_acquisition_topic)
+        self.assertEqual(state.literature_papers_added, 0)
+        self.assertEqual(state.literature_chunks_added, 0)
+        self.assertEqual(state.literature_duplicates_filtered, 0)
+
+    def test_indexed_chunk_count_round_trips_with_conversation_state(self):
+        state = ConversationState(
+            conversation_id="conversation-id",
+            indexed_chunk_count=17,
+        )
+
+        restored_state = ConversationState.model_validate(
+            state.model_dump(mode="json")
+        )
+
+        self.assertEqual(restored_state.indexed_chunk_count, 17)
+
+    def test_literature_acquisition_summary_round_trips_with_session(self):
+        state = ConversationState(
+            conversation_id="conversation-id",
+            literature_acquisition_topic="cancer treatment",
+            literature_papers_added=8,
+            literature_chunks_added=17,
+            literature_duplicates_filtered=2,
+        )
+
+        restored_state = ConversationState.model_validate(
+            state.model_dump(mode="json")
+        )
+
+        self.assertEqual(
+            restored_state.literature_acquisition_topic,
+            "cancer treatment",
+        )
+        self.assertEqual(restored_state.literature_papers_added, 8)
+        self.assertEqual(restored_state.literature_chunks_added, 17)
+        self.assertEqual(restored_state.literature_duplicates_filtered, 2)
 
     def test_title_remains_the_first_non_empty_chat_message(self):
         state = ConversationState(conversation_id="conversation-id")
@@ -77,12 +115,23 @@ class ConversationStateChatMessageTests(unittest.TestCase):
 
         self.assertEqual(state.title, "Aspirin Similarity Analysis")
 
+    def test_literature_acquisition_title_uses_the_fetched_topic(self):
+        state = ConversationState(conversation_id="conversation-id")
+
+        state.set_title_from_literature_acquisition("  cancer treatment  ")
+
+        self.assertEqual(
+            state.title,
+            'Fetched literature on the topic "cancer treatment"',
+        )
+
     def test_analysis_or_similarity_never_overwrites_an_existing_title(self):
         state = ConversationState(conversation_id="conversation-id")
         state.set_title_from_first_message("First chat question")
 
         state.set_title_from_analysis(["Aspirin", "Ibuprofen"])
         state.set_title_from_similarity("Paracetamol")
+        state.set_title_from_literature_acquisition("Cancer treatment")
 
         self.assertEqual(state.title, "First chat question")
 

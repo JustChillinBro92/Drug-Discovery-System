@@ -10,7 +10,8 @@ from qdrant_client.models import (
     PointStruct,
     Filter,
     FieldCondition,
-    MatchValue
+    MatchValue,
+    PayloadSchemaType,
 )
 
 from models.paper_entity import PaperEntity
@@ -55,6 +56,16 @@ class QdrantStore:
                     distance=Distance.COSINE
                 )
             )
+
+        collection = self.client.get_collection(self.collection_name)
+        indexed_fields = collection.payload_schema or {}
+        for field_name in ("pmid", "pmcid", "doi"):
+            if field_name not in indexed_fields:
+                self.client.create_payload_index(
+                    collection_name=self.collection_name,
+                    field_name=field_name,
+                    field_schema=PayloadSchemaType.KEYWORD,
+                )
 
 
     """

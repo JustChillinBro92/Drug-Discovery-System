@@ -95,6 +95,17 @@ class ConversationState(BaseModel):
         description="Literature retrieval details"
     )
 
+    indexed_chunk_count: int = Field(
+        default=0,
+        ge=0,
+        description="Chunks newly indexed by literature acquisitions in this session."
+    )
+
+    literature_acquisition_topic: Optional[str] = None
+    literature_papers_added: int = Field(default=0, ge=0)
+    literature_chunks_added: int = Field(default=0, ge=0)
+    literature_duplicates_filtered: int = Field(default=0, ge=0)
+
     important_context: List[str] = Field(
         default_factory=list,
         description="Conversation-specific facts that should persist across mode switches."
@@ -125,3 +136,7 @@ class ConversationState(BaseModel):
     def set_title_from_similarity(self, query_compound: str):
         if not self.title and query_compound.strip():
             self.title = f"{query_compound.strip()} Similarity Analysis"
+
+    def set_title_from_literature_acquisition(self, topic: str):
+        if not self.title and topic.strip():
+            self.title = f'Fetched literature on the topic "{topic.strip()}"'
