@@ -16,6 +16,7 @@ from qdrant_client.models import (
 from models.paper_entity import PaperEntity
 from models.document_chunk import DocumentChunk
 from models.retrieval import RetrievalResult
+from config.config import settings
 
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -28,9 +29,13 @@ class QdrantStore:
         collection_name: str = "biomedical_documents"
     ):
         self.collection_name = collection_name
-        self.client = QdrantClient(
-            path=str(QDRANT_PATH)
-        )
+        if settings.QDRANT_URL and settings.QDRANT_API_KEY:
+            self.client = QdrantClient(
+                url=settings.QDRANT_URL,
+                api_key=settings.QDRANT_API_KEY,
+            )
+        else:
+            self.client = QdrantClient(path=str(QDRANT_PATH))
         self._create_collection()
         
         

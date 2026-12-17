@@ -32,7 +32,16 @@ A retrieval-augmented drug discovery backend built with FastAPI. The service com
 - RXNORM_API_URL=https://rxnav.nlm.nih.gov/REST
 - RXCLASS_API_URL=https://rxnav.nlm.nih.gov/REST/rxclass
 - MESH_RDF_API_URL=https://id.nlm.nih.gov/mesh
+- QDRANT_URL=<your_qdrant_cloud_cluster_url>
+- QDRANT_API_KEY=<your_qdrant_database_api_key>
 ```
+
+If `QDRANT_URL` and `QDRANT_API_KEY` are set, the backend uses Qdrant Cloud.
+If they are omitted, it falls back to the local `data/qdrant` directory for
+development.
+
+The SIDER/MedDRA file is bundled at `backend/data/sider/meddra_all_se.tsv`,
+so the backend can be deployed independently from the repository root.
 
 - Create `frontend/.env`
 

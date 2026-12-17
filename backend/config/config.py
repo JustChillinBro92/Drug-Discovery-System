@@ -20,6 +20,10 @@ class Settings:
     RXNORM_API_URL = os.getenv("RXNORM_API_URL")
     RXCLASS_API_URL = os.getenv("RXCLASS_API_URL")
     MESH_RDF_API_URL = os.getenv("MESH_RDF_API_URL")
+
+    # Qdrant can run locally during development or remotely on Qdrant Cloud.
+    QDRANT_URL = os.getenv("QDRANT_URL")
+    QDRANT_API_KEY = os.getenv("QDRANT_API_KEY")
     
     OPENAI_WRAPPER_API_KEY = os.getenv("OPENAI_WRAPPER_API_KEY")
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")

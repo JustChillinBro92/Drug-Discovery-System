@@ -77,8 +77,17 @@ class SIDERService:
 
     
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-SIDER_FILE = (
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+BACKEND_SIDER_FILE = (
+    BACKEND_ROOT / "data" / "sider" / "meddra_all_se.tsv"
+)
+LEGACY_SIDER_FILE = (
     PROJECT_ROOT / "data" / "sider" / "meddra_all_se.tsv"
+)
+SIDER_FILE = (
+    BACKEND_SIDER_FILE
+    if BACKEND_SIDER_FILE.exists()
+    else LEGACY_SIDER_FILE
 )
     
 sider_service = SIDERService(SIDER_FILE)
