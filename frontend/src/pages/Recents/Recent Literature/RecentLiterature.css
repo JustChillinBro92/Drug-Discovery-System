@@ -18,7 +18,7 @@
     rgba(6, 73, 219, 0.05) 0%,
     rgba(6, 73, 219, 0.05) 50%,
     transparent 70%
-  );
+  ), #ffffff;
 }
 
 .literature-session-bar,

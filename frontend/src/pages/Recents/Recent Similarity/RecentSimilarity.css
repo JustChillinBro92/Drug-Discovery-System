@@ -19,7 +19,7 @@
     rgba(6, 73, 219, 0.05) 50%,
     rgba(6, 73, 219, 0.01) 70%,
     transparent 100%
-  );
+  ), #ffffff;
 }
 
 .recent-similarity-header {
@@ -28,7 +28,7 @@
     rgba(6, 73, 219, 0.05) 0%,
     rgba(6, 73, 219, 0.05) 50%,
     transparent 70%
-  );
+  ), #ffffff;
 }
 
 .recent-similarity-compound {

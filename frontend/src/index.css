@@ -69,7 +69,10 @@ body{
   overscroll-behavior-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #bcbec7 transparent;
+  background-image: radial-gradient(rgba(37, 99, 235, 0.2) 1px, transparent 1.5px);
+  background-size: 16px 16px;
 }
+
 
 a {
   text-decoration: none;
